@@ -194,7 +194,7 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 </div>
 </div>
 <div id="toast" class="toast hidden"></div>
-<input type="file" id="file" accept=".zip,application/zip,.json,application/json" multiple class="hidden">
+<input type="file" id="file" accept=".zip,application/zip,.json,application/json,.pdf,application/pdf,.jpg,.jpeg,.png,image/jpeg,image/png" multiple class="hidden">
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -370,7 +370,7 @@ async function deleteFile(f){
 }
 async function uploadRec(rec){
   const path=rec.id+'.'+(rec.ext||'bin');
-  const up=await SB.storage.from('exams').upload(path,rec.blob,{upsert:true,contentType:rec.ext==='pdf'?'application/pdf':'application/octet-stream'});
+  const up=await SB.storage.from('exams').upload(path,rec.blob,{upsert:true,contentType:({pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg'})[rec.ext]||'application/octet-stream'});
   if(up.error)throw new Error('上傳檔案失敗：'+up.error.message);
   const row={id:rec.id,name:rec.name,size:rec.size,ext:rec.ext,storage_path:path,meta:rec.meta||{},head:rec.head||'',err:rec.err,n_questions:rec.qids.length};
   let r=await SB.from('files').upsert(row);if(r.error)throw new Error('寫入考卷資料失敗：'+r.error.message);
@@ -526,11 +526,19 @@ async function extract(name,data){
   const ext=(name.split('.').pop()||'').toLowerCase();
   const blob=new Blob([data],{type:ext==='pdf'?'application/pdf':'application/octet-stream'});
   try{
+    if(['jpg','jpeg','png'].includes(ext))return addImageRecord(name,new Blob([data],{type:ext==='png'?'image/png':'image/jpeg'}),ext);
     if(ext==='pdf'){const lines=await pdfLines(data.slice(0));return addFileRecord(name,blob,lines);}
     if(ext==='docx'){const r=await mammoth.extractRawText({arrayBuffer:data.slice(0)});return addFileRecord(name,blob,r.value.split(/\n+/));}
     if(ext==='txt'){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(data);}catch(e){t=new TextDecoder('big5').decode(data);}return addFileRecord(name,blob,t.split(/\r?\n/));}
     return addFileRecord(name,blob,null,'不支援的格式（.'+ext+'），已保留檔案但未解析');
   }catch(e){return addFileRecord(name,blob,null,'解析失敗：'+(e&&e.message||e));}
+}
+function addImageRecord(name,blob,ext){
+  const id=hash(name+'|'+blob.size);
+  if(S.files.some(f=>f.id===id))return null;
+  const meta=parseMeta([],name);meta.subjectKey=normSubject(meta.subject);meta.isImage=true;
+  const rec={id,name,size:blob.size,blob,ext,err:null,meta,qids:[],head:baseName(name)};
+  S.files.push(rec);return rec;
 }
 async function handleZip(file){
   const zip=await JSZip.loadAsync(file,{decodeFileName:decodeName});
@@ -541,7 +549,7 @@ async function handleZip(file){
 async function importFiles(fileList){
   const prog=(t,pct)=>{const w=$('#progwrap');if(!w)return;w.classList.remove('hidden');if(t!=null)$('#progtxt').textContent=t;if(pct!=null)$('#progbar').style.width=pct+'%';};
   let queue=[];
-  for(const f of fileList){try{(await handleZip(f)).forEach(e=>queue.push(e));}catch(e){prog('無法讀取 '+f.name+'：'+e.message);}}
+  for(const f of fileList){if(!/\.zip$/i.test(f.name)){queue.push({name:f.name,async:()=>f.arrayBuffer()});continue;}try{(await handleZip(f)).forEach(e=>queue.push(e));}catch(e){prog('無法讀取 '+f.name+'：'+e.message);}}
   let done=0,added=0,skipped=0;const failed=[];
   while(queue.length){
     const e=queue.shift();
@@ -672,8 +680,8 @@ function vHome(m){
   const g=subjGroups(),cc=catCount(),qn=S.questions.length;
   const inc=S.questions.filter(q=>!['skip'].includes(CLS.get(q.qid).mode)).length;
   const multi=S.questions.filter(q=>CLS.get(q.qid).cats.length>1).length;
-  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷 ZIP 或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">支援 ZIP 內的 PDF（需有文字層）、DOCX、TXT，以及 ZIP 內的 ZIP；檔案只在你的瀏覽器中處理。</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
-  if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
+  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷（ZIP、PDF、JPG、PNG）或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">可直接上傳 PDF、JPG、PNG，或 ZIP 壓縮檔（內含 PDF、DOCX、TXT、JPG、PNG 與 ZIP）。PDF 需有文字層才能自動切題；圖片會存成可檢視、下載的檔案，不切題。GIF、HTML 檔會自動略過。</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
+  if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP、PDF 或圖片檔。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
   h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span><a class="lk" data-go="mine">我的各類科正確率 →</a></div></div>';
   h+='<div class="card"><h2 class="pg">科目</h2><ul class="rows">';
   for(const [k,fs] of g){const yrs=[...new Set(fs.map(f=>f.meta.year).filter(Boolean))].sort((a,b)=>b-a);const n=fs.reduce((a,f)=>a+f.qids.length,0);
@@ -689,7 +697,7 @@ function bindDrop(){
   dz.ondragover=e=>{e.preventDefault();dz.classList.add('over');};dz.ondragleave=()=>dz.classList.remove('over');
   dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');routeFiles([...e.dataTransfer.files]);};
 }
-function routeFiles(list){S.route={v:'home'};render();const z=list.filter(f=>/\.zip$/i.test(f.name)),j=list.filter(f=>/\.json$/i.test(f.name));(async()=>{if(z.length)await importFiles(z);for(const f of j)await importAnswers(f);})();}
+function routeFiles(list){S.route={v:'home'};render();const z=list.filter(f=>/\.(zip|pdf|jpe?g|png|docx|txt)$/i.test(f.name)),j=list.filter(f=>/\.json$/i.test(f.name)),bad=list.filter(f=>!/\.(zip|pdf|jpe?g|png|docx|txt|json)$/i.test(f.name));if(bad.length)toast('已略過不支援的檔案：'+bad.map(f=>f.name).join('、'),6000);(async()=>{if(z.length)await importFiles(z);for(const f of j)await importAnswers(f);})();}
 $('#file').onchange=e=>{if(e.target.files.length)routeFiles([...e.target.files]);e.target.value='';};
 
 function vSubj(m){
@@ -702,13 +710,14 @@ function vSubj(m){
     h+='<div class="yr">'+(y?y+' 年':'年度未辨識')+'</div><div class="card" style="padding:6px 14px"><ul class="rows">';
     for(const f of byY.get(y).sort((a,b)=>(a.meta.isAnswer?1:0)-(b.meta.isAnswer?1:0))){
       const af=ansFileOf(f.id);
-      h+='<li><div class="nm">'+(f.meta.isAnswer?'<span class="tag ok">答案</span>':'<span class="tag">試題</span>')+esc(baseName(f.name))+'<div class="meta">'+esc(clean([f.meta.exam,f.meta.grade].filter(Boolean).join('｜')))+(f.qids.length?'・'+f.qids.length+' 題':'')+(f.meta.isAnswer?'・解析出 '+Object.keys(f.meta.answers||{}).length+' 題答案':'')+(af?'・已對應標準答案':'')+'</div>'+(f.err?'<div class="note" style="color:var(--warn)">'+esc(f.err)+'</div>':'')+'</div>'+
-        (f.qids.length?'<button class="btn sm" data-go="set" data-kind="file" data-k="'+f.id+'" data-mode="list">條列</button><button class="btn sm" data-go="set" data-kind="file" data-k="'+f.id+'" data-mode="quiz">刷題</button>':'')+'<button class="btn sm" data-dl="'+f.id+'">下載</button></li>';
+      h+='<li><div class="nm">'+(f.meta.isAnswer?'<span class="tag ok">答案</span>':f.meta.isImage?'<span class="tag multi">圖片</span>':'<span class="tag">試題</span>')+esc(baseName(f.name))+'<div class="meta">'+esc(clean([f.meta.exam,f.meta.grade].filter(Boolean).join('｜')))+(f.qids.length?'・'+f.qids.length+' 題':'')+(f.meta.isAnswer?'・解析出 '+Object.keys(f.meta.answers||{}).length+' 題答案':'')+(af?'・已對應標準答案':'')+'</div>'+(f.err?'<div class="note" style="color:var(--warn)">'+esc(f.err)+'</div>':'')+'</div>'+
+        (f.qids.length?'<button class="btn sm" data-go="set" data-kind="file" data-k="'+f.id+'" data-mode="list">條列</button><button class="btn sm" data-go="set" data-kind="file" data-k="'+f.id+'" data-mode="quiz">刷題</button>':'')+(['pdf','jpg','jpeg','png'].includes(f.ext)?'<button class="btn sm" data-view="'+f.id+'">檢視</button>':'')+'<button class="btn sm" data-dl="'+f.id+'">下載</button></li>';
     }
     h+='</ul></div>';
   }
   m.innerHTML=h;bindGo(m);
   const d=$('#dlall');if(d)d.onclick=async()=>{d.disabled=true;d.textContent='打包中…';await downloadZip(fs,k+'_歷年考題.zip');d.disabled=false;d.textContent='下載全部年度（ZIP）';};
+  m.querySelectorAll('[data-view]').forEach(b=>b.onclick=async()=>{const f=fileOf(b.dataset.view);const w=window.open('','_blank');try{const bl=await getBlob(f);const t=({pdf:'application/pdf',png:'image/png'})[f.ext]||'image/jpeg';const u=URL.createObjectURL(new Blob([bl],{type:t}));if(w)w.location.href=u;else location.href=u;}catch(e){if(w)w.close();toast('無法開啟：'+(e.message||e));}});
   m.querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{const f=fileOf(b.dataset.dl);b.disabled=true;try{saveBlob(dlName(f),await getBlob(f));}catch(e){toast('下載失敗：'+(e.message||e));}b.disabled=false;});
 }
 
@@ -898,7 +907,7 @@ function quizView(el,list){
 function vFiles(m){
   setTimeout(()=>{const b=$('#expq');if(b)b.onclick=exportQuestions;const r=$('#rpa');if(r)r.onclick=()=>{if(r.dataset.c!=='1'){r.dataset.c='1';r.textContent='確定重新解析？（再按一次）';return;}r.disabled=true;reparseAll(r);};},0);
   const rows=S.files.slice().sort((a,b)=>((subjOf(a)===UNSUB||a.err)?0:1)-((subjOf(b)===UNSUB||b.err)?0:1)||a.name.localeCompare(b.name));
-  m.innerHTML='<div class="toolbar"><h2 class="pg" style="margin:0">匯入紀錄</h2><span class="sp"></span><button class="btn sm" id="rpa">重新解析全部考卷</button><button class="btn sm" id="expq">匯出題目清單（產生參考答案用）</button></div><div class="note" style="margin:-4px 0 10px">參考答案已匯入 '+Object.keys(S.ma).length+' 題。題目清單可連同筆記交給 AI 產生答案檔，再把答案檔拖回首頁的匯入方塊。</div><div class="card" style="overflow-x:auto"><table><tr><th>檔案</th><th>科目</th><th>年度</th><th>類型</th><th>題數</th><th>狀態</th><th></th></tr>'+rows.map(f=>'<tr><td>'+esc(f.name)+'</td><td><select data-sf="'+f.id+'">'+SUBJ_NAMES.concat([UNSUB]).map(n=>'<option'+(n===subjOf(f)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'+(S.subjOv[f.id]?' <span class="tag ok">手動</span>':subjOf(f)===UNSUB?' <span class="tag warn">未辨識</span>':'')+'<div class="note">'+esc(clean(f.meta&&f.meta.subject||''))+'</div></td><td>'+(f.meta&&f.meta.year||'<span class="tag warn">未辨識</span>')+'</td><td>'+(f.meta&&f.meta.isAnswer?'答案（'+Object.keys(f.meta.answers||{}).length+' 題）':'試題')+'</td><td>'+f.qids.length+'</td><td>'+(f.err?'<span class="tag warn">'+esc(f.err)+'</span>':'<span class="tag ok">完成</span>')+'</td><td><button class="btn sm" data-del="'+f.id+'">刪除</button></td></tr>').join('')+'</table><div class="note" style="margin-top:8px">「科目」欄下方小字為檔案中讀到的原始科目文字；辨識錯誤時可直接用下拉選單改正，會記住你的選擇。</div></div>';
+  m.innerHTML='<div class="toolbar"><h2 class="pg" style="margin:0">匯入紀錄</h2><span class="sp"></span><button class="btn sm" id="rpa">重新解析全部考卷</button><button class="btn sm" id="expq">匯出題目清單（產生參考答案用）</button></div><div class="note" style="margin:-4px 0 10px">參考答案已匯入 '+Object.keys(S.ma).length+' 題。題目清單可連同筆記交給 AI 產生答案檔，再把答案檔拖回首頁的匯入方塊。</div><div class="card" style="overflow-x:auto"><table><tr><th>檔案</th><th>科目</th><th>年度</th><th>類型</th><th>題數</th><th>狀態</th><th></th></tr>'+rows.map(f=>'<tr><td>'+esc(f.name)+'</td><td><select data-sf="'+f.id+'">'+SUBJ_NAMES.concat([UNSUB]).map(n=>'<option'+(n===subjOf(f)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'+(S.subjOv[f.id]?' <span class="tag ok">手動</span>':subjOf(f)===UNSUB?' <span class="tag warn">未辨識</span>':'')+'<div class="note">'+esc(clean(f.meta&&f.meta.subject||''))+'</div></td><td>'+(f.meta&&f.meta.year||'<span class="tag warn">未辨識</span>')+'</td><td>'+(f.meta&&f.meta.isAnswer?'答案（'+Object.keys(f.meta.answers||{}).length+' 題）':f.meta&&f.meta.isImage?'圖片':'試題')+'</td><td>'+f.qids.length+'</td><td>'+(f.err?'<span class="tag warn">'+esc(f.err)+'</span>':'<span class="tag ok">完成</span>')+'</td><td><button class="btn sm" data-del="'+f.id+'">刪除</button></td></tr>').join('')+'</table><div class="note" style="margin-top:8px">「科目」欄下方小字為檔案中讀到的原始科目文字；辨識錯誤時可直接用下拉選單改正，會記住你的選擇。</div></div>';
   m.onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='確定刪除？';return;}b.disabled=true;if(await deleteFile(fileOf(b.dataset.del))){toast('已從共用題庫刪除');render();}};
   m.onchange=async e=>{const sel=e.target.closest('[data-sf]');if(!sel)return;const fid=sel.dataset.sf,f=fileOf(fid);delete S.subjOv[fid];const auto=subjOf(f);await saveSubjOv(fid,sel.value===auto?null:sel.value);render();};
 }
