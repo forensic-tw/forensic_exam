@@ -700,7 +700,7 @@ function vHome(m){
   const g=subjGroups(),cc=catCount(),qn=S.questions.length;
   const inc=S.questions.filter(q=>!['skip'].includes(CLS.get(q.qid).mode)).length;
   const multi=S.questions.filter(q=>CLS.get(q.qid).cats.length>1).length;
-  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷（ZIP、PDF、JPG、PNG）或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">可直接上傳 PDF、JPG、PNG，或 ZIP 壓縮檔（內含 PDF、DOCX、TXT、JPG、PNG 與 ZIP）。PDF 需有文字層才能自動切題；圖片會存成可檢視、下載的檔案，不切題。GIF、HTML 檔會自動略過。</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
+  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷（ZIP、PDF、JPG、PNG）或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">上傳 PDF、JPG、PNG或 ZIP 壓縮檔</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
   if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP、PDF 或圖片檔。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
   h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span><a class="lk" data-go="mine">我的各類科正確率 →</a></div></div>';
   h+='<div class="card"><h2 class="pg">科目</h2><ul class="rows">';
@@ -750,7 +750,7 @@ function setInfo(){
   else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類':'僅物理鑑識、刑事化學、刑事生物三科的題目依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
-  else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='全體最常答錯的題目';sub='至少 3 次作答、依全體答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
+  else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯或標記「還不熟」的題目；答對後會自動移出。';}
   return {list:list.sort(qsByYear),title,sub};
 }
@@ -843,7 +843,7 @@ function tagsHTML(q,showSrc){
   if(S.prac.res[q.qid])t+='<span class="tag '+(S.prac.res[q.qid]==='ok'?'ok':'bad')+'">'+(S.prac.res[q.qid]==='ok'?'上次答對':'上次答錯')+'</span>';
   return t;
 }
-function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="statline">尚無人作答</div>';return '<div class="statline">全體匿名統計：'+st.users+' 人作答 '+st.n+' 次，答錯率 '+Math.round(st.wrong/st.n*100)+'%</div>';}
+function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="statline">尚無人作答</div>';return '<div class="statline">匿名統計：'+st.users+' 人作答 '+st.n+' 次，答錯率 '+Math.round(st.wrong/st.n*100)+'%</div>';}
 const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
 function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
 function edHTML(q,open){
@@ -858,7 +858,7 @@ function listView(el,list,editOpen){
     const {stem,opts}=qparts(q),ans=ansOf(q);
     h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>';
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
-    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">大家的答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+statHTML(q)+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
+    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+statHTML(q)+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
   el.innerHTML=h+'</ol></div>';
   el.onclick=async e=>{
@@ -882,7 +882,7 @@ function quizView(el,list){
   const Z=S.quiz;
   if(Z.pos>=Z.ids.length){
     const n=Z.ok+Z.bad;
-    el.innerHTML='<div class="card" style="text-align:center"><div>本輪已全部作答完畢</div><div class="big">'+(n?Math.round(Z.ok/n*100)+'%':'–')+'</div><div class="note">本輪 '+Z.ids.length+' 題：答對 '+Z.ok+'、答錯 '+Z.bad+'</div><div class="actions" style="justify-content:center"><button class="btn primary" id="again">重新洗牌，再刷一輪</button><button class="btn" id="wr" '+(Z.roundWrong&&Z.roundWrong.length?'':'disabled')+'>只練本輪答錯的題目</button></div></div>';
+    el.innerHTML='<div class="card" style="text-align:center"><div>作答完畢</div><div class="big">'+(n?Math.round(Z.ok/n*100)+'%':'–')+'</div><div class="note">本輪 '+Z.ids.length+' 題：答對 '+Z.ok+'、答錯 '+Z.bad+'</div><div class="actions" style="justify-content:center"><button class="btn primary" id="again">重新洗牌，再刷一輪</button><button class="btn" id="wr" '+(Z.roundWrong&&Z.roundWrong.length?'':'disabled')+'>只練本輪答錯的題目</button></div></div>';
     $('#again').onclick=()=>{Z.ids=shuffle(Z.ids.slice());Z.pos=0;Z.ok=0;Z.bad=0;Z.cur=null;Z.roundWrong=[];render();};
     $('#wr').onclick=()=>{Z.ids=shuffle([...new Set(Z.roundWrong)]);Z.pos=0;Z.ok=0;Z.bad=0;Z.cur=null;Z.roundWrong=[];render();};
     return;
@@ -899,16 +899,16 @@ function quizView(el,list){
     h+='<textarea id="saIn" placeholder="自述答案要點…">'+esc(c.text)+'</textarea>';
   }
   if(c.done&&isMC){
-    if(!ans)h+='<div class="verdict na">無標準答案資料，請自行判斷。</div>';
+    if(!ans)h+='<div class="verdict na">無標準答案資料</div>';
     else if(ans==='#')h+='<div class="verdict na">一律給分（#）。</div>';
     else h+='<div class="verdict '+(ans.includes(c.sel)?'ok':'bad')+'">'+(ans.includes(c.sel)?'答對了！':'答錯了，正解是 '+esc(ans))+'</div>';
   }
   if(c.done&&!isMC&&S.postsOK)h+='<div class="sapanel">'+saPanelHTML(q,c.text||'')+'</div>';
-  if(c.done)h+=maHTML(q,true)+(!isMC&&!S.ma[q.qid]?'<div class="statline">本題尚無參考答案。</div>':'')+statHTML(q);
+  if(c.done)h+=maHTML(q,true)+(!isMC&&!S.ma[q.qid]?'<div class="statline">尚無參考答案。</div>':'')+statHTML(q);
   h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button>';
   if(!c.done){h+=isMC?'<span><button class="btn sm" id="skip">稍後再做</button> <button class="btn primary" id="go" '+(c.sel?'':'disabled')+'>提交答案</button></span>':'<button class="btn primary" id="go">寫完了，自我評分</button>';}
   else if((!isMC||!ans||ans==='#')&&c.self==null){h+='<span><button class="btn" id="sb">我還不熟</button> <button class="btn primary" id="so">我答得出來</button></span>';}
-  else h+='<button class="btn primary" id="next">'+(Z.pos+1>=tot?'看本輪結果':'下一題 →')+'</button>';
+  else h+='<button class="btn primary" id="next">'+(Z.pos+1>=tot?'結果':'下一題 →')+'</button>';
   h+='</div>';
   if(editable(q))h+='<div class="qfoot" style="margin-top:12px"><button class="lk" data-edit>調整類科</button>'+kwHTML(q)+'</div>'+edHTML(q,false);
   h+='</div>';
@@ -945,10 +945,10 @@ function vMine(m){
   const byCat=agg(q=>CLS.get(q.qid).cats),bySub=agg(q=>[q.subject]);
   const allRate=k=>{let n=0,w=0;for(const q of S.questions){if(!CLS.get(q.qid).cats.includes(k))continue;const st=S.stats[q.qid];if(st){n+=st.n;w+=st.wrong;}}return n?Math.round((n-w)/n*100)+'%':'–';};
   const row=(k,x,tot,link,cmp)=>{const r=x.n?x.ok/x.n:0;const cls=!x.n?'':r>=0.8?'ok':r>=0.6?'warn':'bad';return '<tr><td>'+link+'</td><td>'+x.qs.size+' / '+tot+'</td><td>'+x.n+'</td><td><span class="tag '+cls+'">'+pct(x.ok,x.n)+'</span></td><td>'+pct(x.lastOk,x.qs.size)+'</td>'+(cmp!==undefined?'<td class="note">'+cmp+'</td>':'')+'</tr>';};
-  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>作答 <b>'+all.n+'</b> 次</span><span>做過 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>整體正確率 <b>'+pct(all.ok,all.n)+'</b></span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b> 題</span></div><div class="note" style="margin-top:6px">只有你自己看得到。「正確率」以每一次作答計算；「目前已掌握」以每題最近一次作答是否答對計算。申論題以自我評分計入。</div></div>';
-  if(!all.n){m.innerHTML=h+'<div class="card note">還沒有作答紀錄，去刷幾題再回來看看。</div>';return;}
+  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>作答 <b>'+all.n+'</b> 次</span><span>做過 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>總正確率 <b>'+pct(all.ok,all.n)+'</b></span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b> 題</span></div><div class="note" style="margin-top:6px">只有你自己看得到。「正確率」以每一次作答計算；「目前已掌握」以每題最近一次作答是否答對計算。申論題以自我評分計入。</div></div>';
+  if(!all.n){m.innerHTML=h+'<div class="card note">還沒有作答紀錄</div>';return;}
   const cats=ALL_CATS.filter(c=>byCat.has(c)).sort((a,b)=>{const x=byCat.get(a),y=byCat.get(b);return x.ok/x.n-y.ok/y.n;});
-  h+='<div class="card" style="overflow-x:auto"><h2 class="pg">各類科（由低到高）</h2><table><tr><th>類科</th><th>做過 / 題數</th><th>作答次數</th><th>正確率</th><th>目前已掌握</th><th>全體正確率</th></tr>'+cats.map(c=>row(c,byCat.get(c),totQ.get(c)||0,'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a>',allRate(c))).join('')+'</table>';
+  h+='<div class="card" style="overflow-x:auto"><h2 class="pg">各類科（由低到高）</h2><table><tr><th>類科</th><th>做過 / 題數</th><th>作答次數</th><th>正確率</th><th>目前已掌握</th><th>總正確率</th></tr>'+cats.map(c=>row(c,byCat.get(c),totQ.get(c)||0,'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a>',allRate(c))).join('')+'</table>';
   const untouched=ALL_CATS.filter(c=>!byCat.has(c)&&totQ.get(c));
   if(untouched.length)h+='<div class="note" style="margin-top:8px">還沒做過的類科：'+untouched.map(c=>'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'" data-mode="quiz">'+esc(c)+'</a>').join('、')+'</div>';
   h+='</div><div class="card" style="overflow-x:auto"><h2 class="pg">各科目</h2><table><tr><th>科目</th><th>做過 / 題數</th><th>作答次數</th><th>正確率</th><th>目前已掌握</th></tr>'+[...bySub.keys()].map(k=>row(k,bySub.get(k),subQ.get(k)||0,'<a class="lk" data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>')).join('')+'</table></div>';
@@ -1030,7 +1030,7 @@ function postHTML(p,kind){
   return h+'</div>';
 }
 function formHTML(kind,ctx,prefill){
-  return '<div class="pform" data-pform="'+kind+'|'+esc(ctx)+'">'+(kind==='m'?'<input class="pin" data-f="title" placeholder="標題（必填），例如：玻璃折射率量測整理">':'')+
+  return '<div class="pform" data-pform="'+kind+'|'+esc(ctx)+'">'+(kind==='m'?'<input class="pin" data-f="title" placeholder="標題（必填）">':'')+
    '<textarea class="pta" data-f="body" placeholder="'+(kind==='m'?'內容說明或整理重點':'你的答案（可直接修改上面寫的內容）')+'">'+esc(prefill||'')+'</textarea>'+
    '<div class="prow"><label class="note">附件（選填，20 MB 以內）<input type="file" data-f="file"></label></div>'+
    '<div class="prow"><span class="note">發表身分：</span><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="0" checked> 具名（'+esc(ME.name)+'）</label><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="1"> 匿名</label></div>'+
@@ -1038,8 +1038,8 @@ function formHTML(kind,ctx,prefill){
 }
 function saPanelHTML(q,prefill){
   const list=S.sas.filter(x=>x.qid===q.qid).sort((a,b)=>b.created_at.localeCompare(a.created_at));
-  return '<div class="sah">大家的答案（'+list.length+'）</div>'+(list.length?list.map(p=>postHTML(p,'a')).join(''):'<div class="note">還沒有人分享答案。</div>')+
-   '<details class="pshare"><summary>分享我的答案給大家參考</summary>'+formHTML('a',q.qid,prefill)+'</details>';
+  return '<div class="sah">參考答案（'+list.length+'）</div>'+(list.length?list.map(p=>postHTML(p,'a')).join(''):'<div class="note">尚無答案。</div>')+
+   '<details class="pshare"><summary>分享答案</summary>'+formHTML('a',q.qid,prefill)+'</details>';
 }
 function matView(el,cat){
   if(!S.postsOK){el.innerHTML='<div class="card note">補充資料功能尚未啟用：請管理者在 Supabase 執行 update_v3_投稿.sql。</div>';return;}
@@ -1109,7 +1109,7 @@ function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList
 function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
 function showLogin(){
   shell(false);$('#who').textContent='';$('#acct').classList.add('hidden');
-  $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考題資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記在你的帳號下。</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
+  $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考題資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記錄帳號</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
   $('#glogin').onclick=async()=>{const {error}=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('#lerr').textContent='登入失敗：'+error.message;};
 }
 function showProfile(p,user){
