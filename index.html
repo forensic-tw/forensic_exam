@@ -299,7 +299,7 @@ async function saveOverride(qid,cats){
   if(!ME.is_admin)return;
   const {error}=cats===null?await SB.from('overrides').delete().eq('qid',qid):await SB.from('overrides').upsert({qid,cats,updated_at:new Date().toISOString()});
   if(error){toast('儲存失敗：'+error.message);return;}
-  if(cats===null)delete S.overrides[qid];else S.overrides[qid]=cats;toast('已儲存，所有人都會看到新的分類');
+  if(cats===null)delete S.overrides[qid];else S.overrides[qid]=cats;toast('已儲存');
 }
 async function saveSubjOv(fid,name){
   if(!ME.is_admin)return;
@@ -528,7 +528,7 @@ function renderSide(){
   for(const n of GEN_CATS)h+='<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
   h+='<h2>練習與統計</h2>';
   h+='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
-  h+='<button class="nav-a'+on('stats')+'" data-go="stats">全體匿名統計</button>';
+  h+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
   if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button>';
   $('#side').innerHTML=h;
 }
@@ -634,7 +634,7 @@ function tagsHTML(q,showSrc){
   if(S.prac.res[q.qid])t+='<span class="tag '+(S.prac.res[q.qid]==='ok'?'ok':'bad')+'">'+(S.prac.res[q.qid]==='ok'?'上次答對':'上次答錯')+'</span>';
   return t;
 }
-function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="statline">全體尚無人作答</div>';return '<div class="statline">全體匿名統計：'+st.users+' 人作答 '+st.n+' 次，答錯率 '+Math.round(st.wrong/st.n*100)+'%</div>';}
+function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="statline">尚無人作答</div>';return '<div class="statline">全體匿名統計：'+st.users+' 人作答 '+st.n+' 次，答錯率 '+Math.round(st.wrong/st.n*100)+'%</div>';}
 const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
 function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
 function edHTML(q,open){
@@ -686,12 +686,12 @@ function quizView(el,list){
   if(isMC){
     h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
   }else{
-    h+='<textarea id="saIn" placeholder="先自己寫下答案要點…">'+esc(c.text)+'</textarea>';
+    h+='<textarea id="saIn" placeholder="自述答案要點…">'+esc(c.text)+'</textarea>';
   }
   if(c.done&&isMC){
-    if(!ans)h+='<div class="verdict na">本題沒有標準答案資料，請自行判斷。</div>';
-    else if(ans==='#')h+='<div class="verdict na">本題一律給分（#）。</div>';
-    else h+='<div class="verdict '+(ans.includes(c.sel)?'ok':'bad')+'">'+(ans.includes(c.sel)?'答對了！':'答錯了，正確答案是 '+esc(ans))+'</div>';
+    if(!ans)h+='<div class="verdict na">無標準答案資料，請自行判斷。</div>';
+    else if(ans==='#')h+='<div class="verdict na">一律給分（#）。</div>';
+    else h+='<div class="verdict '+(ans.includes(c.sel)?'ok':'bad')+'">'+(ans.includes(c.sel)?'答對了！':'答錯了，正解是 '+esc(ans))+'</div>';
   }
   if(c.done)h+=statHTML(q);
   h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button>';
@@ -728,10 +728,10 @@ function vStats(m){
   for(const q of S.questions){const st=S.stats[q.qid];for(const c of CLS.get(q.qid).cats){const x=cc.get(c)||{q:0,done:0,n:0,w:0};x.q++;if(st&&st.n){x.done++;x.n+=st.n;x.w+=st.wrong;}cc.set(c,x);}}
   const tot=Object.values(S.stats).reduce((a,s)=>({n:a.n+s.n,w:a.w+s.wrong}),{n:0,w:0});
   const hard=hardList();
-  let h='<h2 class="pg">全體匿名統計</h2><div class="card"><div class="stats"><span>全體作答 <b>'+tot.n+'</b> 次</span><span>整體答錯率 <b>'+(tot.n?Math.round(tot.w/tot.n*100)+'%':'–')+'</b></span><span>有人作答過的題目 <b>'+Object.keys(S.stats).length+'</b></span></div><div class="note" style="margin-top:6px">只統計次數與答錯率，不顯示任何人的姓名或學號。</div></div>';
+  let h='<h2 class="pg">匿名統計</h2><div class="card"><div class="stats"><span>作答統計 <b>'+tot.n+'</b> 次</span><span>答錯率統計 <b>'+(tot.n?Math.round(tot.w/tot.n*100)+'%':'–')+'</b></span><span>有人作答過的題目 <b>'+Object.keys(S.stats).length+'</b></span></div><div class="note" style="margin-top:6px">匿名統計作答次數與答錯率</div></div>';
   h+='<div class="card"><h2 class="pg">各類科答錯率</h2><table><tr><th>類科</th><th>題數</th><th>有人作答</th><th>作答次數</th><th>答錯率</th></tr>'+ALL_CATS.filter(c=>cc.has(c)).map(c=>{const x=cc.get(c);return '<tr><td><a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a></td><td>'+x.q+'</td><td>'+x.done+'</td><td>'+x.n+'</td><td>'+(x.n?Math.round(x.w/x.n*100)+'%':'–')+'</td></tr>';}).join('')+'</table></div>';
   h+='<div class="card"><div class="toolbar"><h2 class="pg" style="margin:0">最常答錯的題目</h2><span class="sp"></span>'+(hard.length?'<button class="btn sm primary" data-go="set" data-kind="hard" data-mode="quiz">刷這些題目</button>':'')+'</div>';
-  h+=hard.length?'<ul class="rows">'+hard.slice(0,20).map(x=>{const q=S.questions.find(y=>y.qid===x.qid);return '<li><div class="nm">'+esc(qparts(q).stem.slice(0,60))+'<div class="meta">'+esc(q.subject)+'・'+(q.year||'')+' 年・'+esc(qLabel(q))+'</div></div><span class="tag bad">答錯率 '+Math.round(x.rate*100)+'%（'+x.n+' 次）</span></li>';}).join('')+'</ul>':'<div class="note">累積至少 3 次作答的題目後才會出現。</div>';
+  h+=hard.length?'<ul class="rows">'+hard.slice(0,20).map(x=>{const q=S.questions.find(y=>y.qid===x.qid);return '<li><div class="nm">'+esc(qparts(q).stem.slice(0,60))+'<div class="meta">'+esc(q.subject)+'・'+(q.year||'')+' 年・'+esc(qLabel(q))+'</div></div><span class="tag bad">答錯率 '+Math.round(x.rate*100)+'%（'+x.n+' 次）</span></li>';}).join('')+'</ul>':'<div class="note">累積至少 3 次作答的題目後出現。</div>';
   m.innerHTML=h+'</div>';bindGo(m);
 }
 
