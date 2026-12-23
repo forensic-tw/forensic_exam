@@ -184,6 +184,17 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 .pta{min-height:110px}
 .prow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.88rem}
 .pshare>summary{cursor:pointer;color:var(--accent);font-size:.9rem;padding:4px 0}
+.esact{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.reftog{display:flex;gap:6px;align-items:center;margin-top:14px;font-weight:600;cursor:pointer;user-select:none}
+.refbox{margin-top:6px}
+.mask{position:fixed;inset:0;background:rgba(20,20,20,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
+.dlg{background:var(--card);border-radius:16px;padding:20px;max-width:440px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:10px}
+.dlg h3{margin:0;font-size:1.15rem}
+.dprev{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;white-space:pre-wrap;max-height:140px;overflow:auto;font-size:.92rem}
+.dq{font-weight:600}
+.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dbtns .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px}
+.dbtns .sub{font-size:.78rem;font-weight:400;opacity:.85}
 .sapanel{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .sah{font-weight:700;font-size:.92rem;margin-bottom:4px}
 .revi{border-top:2px solid var(--line);padding-top:8px;margin-top:8px}
@@ -360,12 +371,16 @@ async function loadAll(){
   S.ma={};for(const a of ma)S.ma[a.qid]=a;
   S.postsOK=mats!==null&&sas!==null;S.mats=mats||[];S.sas=sas||[];
   if(ME.is_admin){await loadAuthors();await loadUsers();}
-  S.myAtt=att.filter(a=>a.correct!=null).map(a=>({qid:a.qid,ok:a.correct}));
-  S.prac={res:{},wrong:{}};for(const a of att)applyAttempt(a.qid,a.correct);
-  await loadStats();
+  const attMC=att.filter(a=>{const q=qById(a.qid);return q&&!isEss(q);});
+  S.myAtt=attMC.filter(a=>a.correct!=null).map(a=>({qid:a.qid,ok:a.correct}));
+  S.prac={res:{},wrong:{}};for(const a of attMC)applyAttempt(a.qid,a.correct);
+  await Promise.all([loadStats(),loadMine()]);
 }
+const ESS=new Map();function isEss(q){if(!q)return false;if(!ESS.has(q.qid))ESS.set(q.qid,!qparts(q).opts.length);return ESS.get(q.qid);}
+function qById(id){if(S.qmapSrc!==S.questions||S.qmapN!==S.questions.length){S.qmap=new Map(S.questions.map(q=>[q.qid,q]));S.qmapSrc=S.questions;S.qmapN=S.questions.length;}return S.qmap.get(id);}
+async function loadMine(){S.mine=new Set();try{const {data,error}=await SB.rpc('my_answer_ids');if(error)throw error;for(const r of data||[])S.mine.add(typeof r==='string'?r:(r.my_answer_ids||r.id));S.mineOK=true;}catch(e){S.mineOK=false;}}
 function applyAttempt(qid,ok){if(ok==null)return;S.prac.res[qid]=ok?'ok':'bad';if(ok)delete S.prac.wrong[qid];else S.prac.wrong[qid]=1;}
-async function loadStats(){S.stats={};try{const {data,error}=await SB.rpc('question_stats');if(error)throw error;for(const r of data||[])S.stats[r.qid]={n:+r.n,wrong:+r.wrong,users:+r.users};}catch(e){}}
+async function loadStats(){S.stats={};try{const {data,error}=await SB.rpc('question_stats');if(error)throw error;for(const r of data||[]){const q=qById(r.qid);if(q&&isEss(q))continue;S.stats[r.qid]={n:+r.n,wrong:+r.wrong,users:+r.users};}}catch(e){}}
 async function recordAttempt(qid,choice,ok,self){
   if(ok!=null)(S.myAtt=S.myAtt||[]).push({qid,ok});
   const first=!(qid in S.prac.res);applyAttempt(qid,ok);
@@ -754,7 +769,7 @@ function setInfo(){
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
-  else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯或標記「還不熟」的題目；答對後會自動移出。';}
+  else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯的選擇題；答對後會自動移出。';}
   return {list:list.sort(qsByYear),title,sub};
 }
 function vSet(m){
@@ -861,7 +876,7 @@ function listView(el,list,editOpen){
     const {stem,opts}=qparts(q),ans=ansOf(q);
     h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>';
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
-    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+statHTML(q)+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
+    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+(isEss(q)?'':statHTML(q))+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
   el.innerHTML=h+'</ol></div>';
   el.onclick=async e=>{
@@ -878,55 +893,87 @@ async function edClick(e,box,qid){
   if(e.target.closest('[data-reset]')){await saveOverride(qid,null);render();return true;}
   return false;
 }
-/* 刷題：一次一題，仿刷題庫版面 */
+/* 刷題：一次一題，可自由切換上一題／下一題 */
 function quizView(el,list){
   const key=JSON.stringify([S.route,S.filt]);
-  if(!S.quiz||S.quiz.key!==key)S.quiz={key,ids:list.map(q=>q.qid),pos:0,ok:0,bad:0,cur:null,shuf:false};
-  const Z=S.quiz;
-  if(Z.pos>=Z.ids.length){
-    const n=Z.ok+Z.bad;
-    el.innerHTML='<div class="card" style="text-align:center"><div>作答完畢</div><div class="big">'+(n?Math.round(Z.ok/n*100)+'%':'–')+'</div><div class="note">本輪 '+Z.ids.length+' 題：答對 '+Z.ok+'、答錯 '+Z.bad+'</div><div class="actions" style="justify-content:center"><button class="btn primary" id="again">重新洗牌，再刷一輪</button><button class="btn" id="wr" '+(Z.roundWrong&&Z.roundWrong.length?'':'disabled')+'>只練本輪答錯的題目</button></div></div>';
-    $('#again').onclick=()=>{Z.ids=shuffle(Z.ids.slice());Z.pos=0;Z.ok=0;Z.bad=0;Z.cur=null;Z.roundWrong=[];render();};
-    $('#wr').onclick=()=>{Z.ids=shuffle([...new Set(Z.roundWrong)]);Z.pos=0;Z.ok=0;Z.bad=0;Z.cur=null;Z.roundWrong=[];render();};
+  if(!S.quiz||S.quiz.key!==key){S.quiz={key,ids:list.map(q=>q.qid),pos:0,st:{},shuf:false};const st=S.route.start&&S.quiz.ids.indexOf(S.route.start);if(st>0)S.quiz.pos=st;}
+  const Z=S.quiz;Z.st=Z.st||{};
+  const tot=Z.ids.length;
+  const sum=()=>{let ok=0,bad=0,ess=0,done=0;for(const id of Z.ids){const c=Z.st[id];if(!c)continue;if(c.done){done++;if(c.ok===true)ok++;else if(c.ok===false)bad++;}if(c.sent)ess++;}return {ok,bad,ess,done};};
+  const R=sum(),n=R.ok+R.bad;
+  if(Z.pos>=tot){
+    const wrong=Z.ids.filter(id=>Z.st[id]&&Z.st[id].ok===false);
+    const skipped=Z.ids.filter(id=>{const q=qById(id);return q&&!isEss(q)&&!(Z.st[id]&&Z.st[id].done);});
+    el.innerHTML='<div class="card" style="text-align:center"><div>本輪結束</div><div class="big">'+(n?Math.round(R.ok/n*100)+'%':'–')+'</div><div class="note">本輪 '+tot+' 題・選擇題答對 '+R.ok+'、答錯 '+R.bad+(skipped.length?'、未作答 '+skipped.length:'')+(R.ess?'・申論題提交 '+R.ess+' 題':'')+'</div><div class="actions" style="justify-content:center"><button class="btn" id="back">← 回到最後一題</button><button class="btn primary" id="again">重新洗牌，再刷一輪</button><button class="btn" id="wr" '+(wrong.length?'':'disabled')+'>只練本輪答錯的題目</button><button class="btn" id="sk" '+(skipped.length?'':'disabled')+'>只做未作答的選擇題</button></div></div>';
+    const restart=ids=>{Z.ids=ids;Z.pos=0;Z.st={};render();window.scrollTo(0,0);};
+    $('#back').onclick=()=>{Z.pos=tot-1;render();};
+    $('#again').onclick=()=>restart(shuffle(Z.ids.slice()));
+    $('#wr').onclick=()=>restart(shuffle(wrong));
+    $('#sk').onclick=()=>restart(skipped);
     return;
   }
-  const q=S.questions.find(x=>x.qid===Z.ids[Z.pos]);
-  if(!Z.cur||Z.cur.id!==q.qid)Z.cur={id:q.qid,sel:null,done:false,text:''};
-  const c=Z.cur,{stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
-  const tot=Z.ids.length,pos=Math.min(Z.pos+(c.done?1:0),tot),n=Z.ok+Z.bad;
-  let h='<div class="bar"><span>進度 <b>'+pos+'</b> / <b>'+tot+'</b></span><span>答對 <b>'+Z.ok+'</b></span><span>答錯 <b>'+Z.bad+'</b></span><span>正確率 <b>'+(n?Math.round(Z.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><div class="prog"><i style="width:'+(tot?pos/tot*100:0)+'%"></i></div></div>';
+  const q=qById(Z.ids[Z.pos]);
+  const c=Z.st[q.qid]||(Z.st[q.qid]={sel:null,done:false,text:''});
+  const {stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
+  let h='<div class="bar"><span>第 <b>'+(Z.pos+1)+'</b> / <b>'+tot+'</b> 題</span><span>已作答 <b>'+R.done+'</b></span><span>答對 <b>'+R.ok+'</b></span><span>答錯 <b>'+R.bad+'</b></span><span>正確率 <b>'+(n?Math.round(R.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><div class="prog"><i style="width:'+(tot?(Z.pos+1)/tot*100:0)+'%"></i></div></div>';
   h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div><div class="stem">'+esc(stem)+'</div>';
   if(isMC){
     h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
+    if(c.done){
+      if(!ans)h+='<div class="verdict na">無標準答案資料，本題不計分。</div>';
+      else if(ans==='#')h+='<div class="verdict na">一律給分（#），本題不計分。</div>';
+      else h+='<div class="verdict '+(c.ok?'ok':'bad')+'">'+(c.ok?'答對了！':'答錯了，正解是 '+esc(ans))+'</div>';
+      h+=maHTML(q,true)+statHTML(q);
+    }
   }else{
-    h+='<textarea id="saIn" placeholder="自述答案要點…">'+esc(c.text)+'</textarea>';
+    const mineList=S.sas.filter(x=>x.qid===q.qid&&S.mine&&S.mine.has(x.id));
+    const others=S.sas.filter(x=>x.qid===q.qid&&!(S.mine&&S.mine.has(x.id))).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+    h+='<textarea id="saIn" placeholder="寫下你的答案…">'+esc(c.text)+'</textarea>';
+    h+='<div class="esact"><span class="note">申論題不列入正確率統計。提交後會列入參考答案，供大家參考。</span><button class="btn primary sm" id="esub" '+(S.postsOK?'':'disabled')+'>'+(mineList.length?'再提交一份答案':'提交答案')+'</button></div>';
+    if(mineList.length)h+='<div class="sapanel"><div class="sah">我提交的答案（'+mineList.length+'）</div>'+mineList.map(p=>postHTML(p,'a')).join('')+'</div>';
+    const nRef=others.length+(S.ma[q.qid]?1:0);
+    h+='<label class="reftog"><input type="checkbox" id="showRef"'+(S.showRef?' checked':'')+'> 顯示參考答案（'+(S.postsOK?S.sas.filter(x=>x.qid===q.qid).length:0)+(S.ma[q.qid]?'＋整理版':'')+'）</label>';
+    if(S.showRef){
+      h+='<div class="refbox">'+maHTML(q,true);
+      if(S.postsOK)h+=(others.length?'<div class="sapanel"><div class="sah">大家提交的答案（'+others.length+'）</div>'+others.map(p=>postHTML(p,'a')).join('')+'</div>':'');
+      if(!nRef)h+='<div class="statline">尚無參考答案。</div>';
+      h+='</div>';
+    }
   }
-  if(c.done&&isMC){
-    if(!ans)h+='<div class="verdict na">無標準答案資料</div>';
-    else if(ans==='#')h+='<div class="verdict na">一律給分（#）。</div>';
-    else h+='<div class="verdict '+(ans.includes(c.sel)?'ok':'bad')+'">'+(ans.includes(c.sel)?'答對了！':'答錯了，正解是 '+esc(ans))+'</div>';
-  }
-  if(c.done&&!isMC&&S.postsOK)h+='<div class="sapanel">'+saPanelHTML(q,c.text||'')+'</div>';
-  if(c.done)h+=maHTML(q,true)+(!isMC&&!S.ma[q.qid]?'<div class="statline">尚無參考答案。</div>':'')+statHTML(q);
-  h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button>';
-  if(!c.done){h+=isMC?'<span><button class="btn sm" id="skip">稍後再做</button> <button class="btn primary" id="go" '+(c.sel?'':'disabled')+'>提交答案</button></span>':'<button class="btn primary" id="go">寫完了，自我評分</button>';}
-  else if((!isMC||!ans||ans==='#')&&c.self==null){h+='<span><button class="btn" id="sb">我還不熟</button> <button class="btn primary" id="so">我答得出來</button></span>';}
-  else h+='<button class="btn primary" id="next">'+(Z.pos+1>=tot?'結果':'下一題 →')+'</button>';
-  h+='</div>';
+  h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button><span>';
+  if(isMC&&!c.done)h+='<button class="btn primary" id="go" '+(c.sel?'':'disabled')+'>提交答案</button> ';
+  h+='<button class="btn'+(isMC&&!c.done?'':' primary')+'" id="next">'+(Z.pos+1>=tot?'結束本輪':'下一題 →')+'</button></span></div>';
   if(editable(q))h+='<div class="qfoot" style="margin-top:12px"><button class="lk" data-edit>調整類科</button>'+kwHTML(q)+'</div>'+edHTML(q,false);
   h+='</div>';
   el.innerHTML=h;
   const card=el.querySelector('.card[data-q]');
   card.onclick=async e=>{if(await edClick(e,card,q.qid))return;const o=e.target.closest('.opt:not(.locked)');if(o){c.sel=o.dataset.k;render();}};
   const sa=$('#saIn');if(sa)sa.oninput=()=>{c.text=sa.value;};
-  const mark=(ok,self)=>{if(ok)Z.ok++;else{Z.bad++;(Z.roundWrong=Z.roundWrong||[]).push(q.qid);}recordAttempt(q.qid,c.sel,ok,self);};
-  const go=$('#go');if(go)go.onclick=()=>{if(isMC&&!c.sel)return;c.done=true;if(isMC&&ans&&ans!=='#')mark(ans.includes(c.sel));render();};
-  const so=$('#so');if(so)so.onclick=()=>{c.self=true;mark(true,true);render();};
-  const sb=$('#sb');if(sb)sb.onclick=()=>{c.self=false;mark(false,true);render();};
-  const nx=$('#next');if(nx)nx.onclick=()=>{Z.pos++;Z.cur=null;render();window.scrollTo({top:0,behavior:'smooth'});};
-  const pv=$('#prev');if(pv)pv.onclick=()=>{Z.pos=Math.max(0,Z.pos-1);Z.cur=null;render();};
-  const sk=$('#skip');if(sk)sk.onclick=()=>{const id=Z.ids.splice(Z.pos,1)[0];Z.ids.push(id);Z.cur=null;render();};
-  $('#shuf').onclick=()=>{const done=Z.ids.slice(0,Z.pos),rest=Z.ids.slice(Z.pos);Z.ids=done.concat(Z.shuf?rest.sort((a,b)=>Z.orig.indexOf(a)-Z.orig.indexOf(b)):shuffle(rest));if(!Z.shuf)Z.orig=Z.orig||list.map(x=>x.qid);Z.shuf=!Z.shuf;Z.cur=null;render();};
+  const go=$('#go');if(go)go.onclick=()=>{if(!c.sel)return;c.done=true;if(ans&&ans!=='#'){c.ok=ans.includes(c.sel);recordAttempt(q.qid,c.sel,c.ok,false);}render();};
+  const nav=d=>{Z.pos=Math.max(0,Math.min(tot,Z.pos+d));render();window.scrollTo({top:0,behavior:'smooth'});};
+  $('#next').onclick=()=>nav(1);
+  const pv=$('#prev');if(pv)pv.onclick=()=>nav(-1);
+  const sr=$('#showRef');if(sr)sr.onchange=()=>{S.showRef=sr.checked;render();};
+  const es=$('#esub');if(es)es.onclick=()=>{const body=(sa.value||'').trim();if(!body){toast('請先寫下答案');sa.focus();return;}submitDialog(q,body,c);};
+  $('#shuf').onclick=()=>{const cur=Z.ids[Z.pos],rest=Z.ids.slice(Z.pos+1),done=Z.ids.slice(0,Z.pos+1);if(!Z.shuf)Z.orig=Z.orig||list.map(x=>x.qid);Z.ids=done.concat(Z.shuf?rest.sort((a,b)=>Z.orig.indexOf(a)-Z.orig.indexOf(b)):shuffle(rest));Z.shuf=!Z.shuf;render();};
+}
+/* 申論題提交：彈出視窗選擇具名或匿名 */
+function submitDialog(q,body,c){
+  const old=$('#sdlg');if(old)old.remove();
+  const d=document.createElement('div');d.id='sdlg';d.className='mask';
+  d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sdt"><h3 id="sdt">提交答案</h3><div class="note">提交後會列入本題的參考答案，所有使用者都看得到；之後仍可修改自己的答案。</div><div class="dprev">'+esc(body.length>200?body.slice(0,200)+'…':body)+'</div><div class="dq">要以什麼身分提交？</div><div class="dbtns"><button class="btn primary" data-an="0">具名提交<span class="sub">'+esc(ME.student_id+' '+ME.name)+'</span></button><button class="btn" data-an="1">匿名提交<span class="sub">不顯示學號姓名</span></button></div><div class="err"></div><div class="actions" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" data-x>取消</button></div></div>';
+  document.body.appendChild(d);
+  const close=()=>{d.remove();document.removeEventListener('keydown',onKey);};
+  const onKey=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',onKey);
+  d.onclick=async e=>{
+    if(e.target===d||e.target.closest('[data-x]')){close();return;}
+    const b=e.target.closest('[data-an]');if(!b)return;
+    const anon=b.dataset.an==='1';d.querySelectorAll('button').forEach(x=>x.disabled=true);b.firstChild.textContent='提交中…';
+    const {error}=await SB.from('shared_answers').insert({qid:q.qid,body,anonymous:anon});
+    if(error){d.querySelector('.err').textContent='提交失敗：'+error.message;d.querySelectorAll('button').forEach(x=>x.disabled=false);b.firstChild.textContent=anon?'匿名提交':'具名提交';return;}
+    await reloadPosts();await loadMine();c.sent=true;c.text='';close();toast(anon?'已匿名提交，列入參考答案':'已具名提交，列入參考答案');render();
+  };
+  d.querySelector('[data-an="0"]').focus();
 }
 
 function vFiles(m){
@@ -948,7 +995,7 @@ function vMine(m){
   const byCat=agg(q=>CLS.get(q.qid).cats),bySub=agg(q=>[q.subject]);
   const allRate=k=>{let n=0,w=0;for(const q of S.questions){if(!CLS.get(q.qid).cats.includes(k))continue;const st=S.stats[q.qid];if(st){n+=st.n;w+=st.wrong;}}return n?Math.round((n-w)/n*100)+'%':'–';};
   const row=(k,x,tot,link,cmp)=>{const r=x.n?x.ok/x.n:0;const cls=!x.n?'':r>=0.8?'ok':r>=0.6?'warn':'bad';return '<tr><td>'+link+'</td><td>'+x.qs.size+' / '+tot+'</td><td>'+x.n+'</td><td><span class="tag '+cls+'">'+pct(x.ok,x.n)+'</span></td><td>'+pct(x.lastOk,x.qs.size)+'</td>'+(cmp!==undefined?'<td class="note">'+cmp+'</td>':'')+'</tr>';};
-  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>作答 <b>'+all.n+'</b> 次</span><span>做過 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>總正確率 <b>'+pct(all.ok,all.n)+'</b></span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b> 題</span></div><div class="note" style="margin-top:6px">只有你自己看得到。「正確率」以每一次作答計算；「目前已掌握」以每題最近一次作答是否答對計算。申論題以自我評分計入。</div></div>';
+  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>作答 <b>'+all.n+'</b> 次</span><span>做過 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>總正確率 <b>'+pct(all.ok,all.n)+'</b></span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b> 題</span></div><div class="note" style="margin-top:6px">只有你自己看得到。「正確率」以每一次作答計算；「目前已掌握」以每題最近一次作答是否答對計算。申論題不列入統計。</div></div>';
   if(!all.n){m.innerHTML=h+'<div class="card note">還沒有作答紀錄</div>';return;}
   const cats=ALL_CATS.filter(c=>byCat.has(c)).sort((a,b)=>{const x=byCat.get(a),y=byCat.get(b);return x.ok/x.n-y.ok/y.n;});
   h+='<div class="card" style="overflow-x:auto"><h2 class="pg">各類科（由低到高）</h2><table><tr><th>類科</th><th>做過 / 題數</th><th>作答次數</th><th>正確率</th><th>目前已掌握</th><th>總正確率</th></tr>'+cats.map(c=>row(c,byCat.get(c),totQ.get(c)||0,'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a>',allRate(c))).join('')+'</table>';
@@ -1023,12 +1070,15 @@ function postHTML(p,kind){
   const real=ME.is_admin&&S.authors[kind+p.id];
   const who=p.anonymous?'匿名':(p.author_name||'使用者');
   const long=(p.body||'').length>300;
-  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta"><b>'+esc(who)+'</b>'+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+'</div>';
+  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta"><b>'+esc(who)+'</b>'+(kind==='a'&&S.mine&&S.mine.has(p.id)?'<span class="tag ok">我的</span>':'')+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+'</div>';
   if(kind==='m')h+='<div class="ptitle">'+esc(p.title)+'</div>';
   if(p.body)h+='<div class="pbody'+(long?' clip':'')+'">'+esc(p.body)+'</div>'+(long?'<button class="lk" data-pmore>展開全文</button>':'');
   h+='<div class="pact">'+(p.file_path?'<button class="btn sm" data-pdl="'+kind+'|'+p.id+'">附件：'+esc(p.file_name||'下載')+'</button>':'');
+  const own=kind==='a'&&S.mine&&S.mine.has(p.id);
   if(ME.is_admin)h+=(p.reviewed?'':'<button class="btn sm" data-prev="'+kind+'|'+p.id+'">標記已審閱</button>')+'<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">編輯</button><button class="btn sm" data-pdel="'+kind+'|'+p.id+'">刪除</button>';
+  else if(own)h+='<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">修改我的答案</button>';
   h+='</div>';
+  if(own&&!ME.is_admin)h+='<div class="pedit hidden"><textarea class="pta" data-f="body">'+esc(p.body||'')+'</textarea><div class="err"></div><div class="pact"><button class="btn sm primary" data-pmysave="'+p.id+'">儲存修改</button></div></div>';
   if(ME.is_admin)h+='<div class="pedit hidden">'+(kind==='m'?'<input class="pin" data-f="title" value="'+esc(p.title)+'">':'')+'<textarea class="pta" data-f="body">'+esc(p.body||'')+'</textarea>'+(p.file_path?'<label class="note"><input type="checkbox" data-f="rmfile"> 移除附件</label>':'')+'<div class="err"></div><div class="pact"><button class="btn sm primary" data-psave="'+kind+'|'+p.id+'">儲存修改</button></div></div>';
   return h+'</div>';
 }
@@ -1080,6 +1130,11 @@ $('#main').addEventListener('click',async e=>{
     if(error){err.textContent='儲存失敗：'+error.message;b.disabled=false;return;}
     if(rm&&rm.checked&&p.file_path)await SB.storage.from('shared').remove([p.file_path]);
     Object.assign(p,upd);toast('已儲存修改');render();return;}
+  if((b=t.closest('[data-pmysave]'))){const id=b.dataset.pmysave,box=b.closest('.pedit'),err=box.querySelector('.err');const body=box.querySelector('[data-f=body]').value.trim();
+    if(!body){err.textContent='答案不能空白';return;}
+    b.disabled=true;const {error}=await SB.rpc('update_my_answer',{pid:id,txt:body});
+    if(error){err.textContent='儲存失敗：'+error.message;b.disabled=false;return;}
+    const p=postOf('a',id);Object.assign(p,{body,updated_at:new Date().toISOString(),reviewed:false});toast('已更新你的答案');render();return;}
   if((b=t.closest('[data-psubmit]'))){const [k,ctx]=b.dataset.psubmit.split('|');const f=b.closest('.pform'),err=f.querySelector('.err');err.textContent='';
     const body=f.querySelector('[data-f=body]').value.trim(),title=k==='m'?f.querySelector('[data-f=title]').value.trim():'';const file=f.querySelector('[data-f=file]').files[0];
     const anon=f.querySelector('input[type=radio]:checked').value==='1';
@@ -1090,7 +1145,7 @@ $('#main').addEventListener('click',async e=>{
     try{const row=k==='m'?{cat:ctx,title,body:body||null,anonymous:anon}:{qid:ctx,body:body||null,anonymous:anon};
       if(file)Object.assign(row,await uploadShared(file));
       const {error}=await SB.from(tblOf(k)).insert(row);if(error)throw new Error(error.message);
-      await reloadPosts();if(k==='a')S.openSA.add('sa-'+ctx);toast(anon?'已匿名發表':'已具名發表');render();
+      await reloadPosts();if(k==='a'){S.openSA.add('sa-'+ctx);await loadMine();}toast(anon?'已匿名發表':'已具名發表');render();
     }catch(x){err.textContent='送出失敗：'+(x.message||x);b.disabled=false;b.textContent=k==='m'?'提交補充資料':'分享我的答案';}
     return;}
 });
