@@ -923,11 +923,10 @@ function bindStatYears(m){
 function statLabel(k){return k==='__all'?'全部題目':k.startsWith('s:')?k.slice(2):k;}
 function vStats(m){
   if(S.route.k)return vStatsDetail(m,S.route.k);
-  const ybox=statYearBox();const allr=wrongRank('__all');const tot=allr.reduce((a,x)=>({n:a.n+x.n,w:a.w+x.wrong}),{n:0,w:0});
+  const ybox=statYearBox();
   const tile=(k,sub)=>{const rk=wrongRank(k);const n=rk.reduce((a,x)=>a+x.n,0),w=rk.reduce((a,x)=>a+x.wrong,0);const r=n?w/n:0;
     return '<button class="stile'+(n?'':' empty')+'" data-sk="'+esc(k)+'"><div class="t">'+esc(statLabel(k))+'</div><div class="big2 '+(n?rateCls(r):'')+'">'+(n?Math.round(r*100)+'%':'–')+'</div><div class="m">答錯率'+(sub?'・'+sub:'')+'</div>'+barHTML(r)+'<div class="m">'+rk.length+' 題有人作答・'+n+' 次</div></button>';};
-  let h='<h2 class="pg">匿名統計</h2><div class="card"><div class="stats"><span>全體作答 <b>'+tot.n+'</b> 次</span><span>整體答錯率 <b>'+(tot.n?Math.round(tot.w/tot.n*100)+'%':'–')+'</b></span><span>有人作答過的題目 <b>'+allr.length+'</b></span></div><div class="note" style="margin-top:6px">只統計次數與答錯率，不顯示任何人的姓名或學號。點方塊可看該類科的錯題排行。</div></div>'+ybox;
-  h+='<div class="sgrid">'+tile('__all')+'</div>';
+  let h='<h2 class="pg">匿名統計</h2>'+ybox;
   const cc=CAT_NAMES.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
   if(cc.length)h+='<h3 class="sh">鑑識類科</h3><div class="sgrid">'+cc.map(c=>tile(c)).join('')+'</div>';
   const gc=GEN_CATS.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
