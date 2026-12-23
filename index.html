@@ -172,6 +172,22 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 .rb{flex:1;min-width:0}
 .rs{font-size:.95rem;margin:2px 0 6px}
 .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.post{border-top:1px solid var(--line);padding:10px 0}
+.post:first-of-type{border-top:0}
+.pmeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.88rem}
+.ptitle{font-weight:700;margin-top:4px}
+.pbody{white-space:pre-wrap;margin-top:4px;font-size:.95rem}
+.pbody.clip{max-height:9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+.pact{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pedit,.pform{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.pin{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.pta{min-height:110px}
+.prow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.88rem}
+.pshare>summary{cursor:pointer;color:var(--accent);font-size:.9rem;padding:4px 0}
+.sapanel{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.sah{font-weight:700;font-size:.92rem;margin-bottom:4px}
+.revi{border-top:2px solid var(--line);padding-top:8px;margin-top:8px}
+.revi:first-child{border-top:0;margin-top:0}
 .statline{font-size:.84rem;color:var(--muted);margin-top:8px}
 .scrim{display:none}
 @media (max-width:860px){
@@ -325,11 +341,13 @@ let SB=null,ME=null;
 function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.add('hidden'),ms||3500);}
 async function sbAll(table,cols,mod){let out=[],from=0;for(;;){let q=SB.from(table).select(cols);if(mod)q=mod(q);q=q.range(from,from+999);const {data,error}=await q;if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000;}return out;}
 async function loadAll(){
-  const [files,qs,ov,ma,att]=await Promise.all([
+  const [files,qs,ov,ma,mats,sas,att]=await Promise.all([
     sbAll('files','id,name,size,ext,storage_path,meta,head,err,n_questions,subject_override'),
     sbAll('questions','qid,fid,year,no,type,section,text'),
     sbAll('overrides','qid,cats'),
     sbAll('model_answers','qid,answer,sources,coverage,explain').catch(()=>[]),
+    sbAll('materials',MAT_COLS).catch(()=>null),
+    sbAll('shared_answers',SA_COLS).catch(()=>null),
     sbAll('attempts','qid,correct,created_at',q=>q.eq('user_id',ME.id).order('created_at',{ascending:true}))]);
   S.files=files.map(f=>Object.assign(f,{meta:f.meta||{},qids:[]}));
   const fm=new Map(S.files.map(f=>[f.id,f]));
@@ -337,6 +355,8 @@ async function loadAll(){
   S.overrides={};for(const o of ov)S.overrides[o.qid]=(o.cats||[]).filter(c=>c!=='特論');
   S.subjOv={};for(const f of S.files)if(f.subject_override)S.subjOv[f.id]=f.subject_override;
   S.ma={};for(const a of ma)S.ma[a.qid]=a;
+  S.postsOK=mats!==null&&sas!==null;S.mats=mats||[];S.sas=sas||[];
+  if(ME.is_admin)await loadAuthors();
   S.myAtt=att.filter(a=>a.correct!=null).map(a=>({qid:a.qid,ok:a.correct}));
   S.prac={res:{},wrong:{}};for(const a of att)applyAttempt(a.qid,a.correct);
   await loadStats();
@@ -653,7 +673,7 @@ function renderSide(){
   h+='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
   h+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
   h+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
-  if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button>';
+  if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button><button class="nav-a'+on('review')+'" data-go="review"><span>審閱投稿</span><span class="c">'+((S.mats||[]).filter(x=>!x.reviewed).length+(S.sas||[]).filter(x=>!x.reviewed).length)+'</span></button>';
   $('#side').innerHTML=h;
 }
 $('#side').addEventListener('click',e=>{
@@ -673,16 +693,16 @@ if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
 /* ===== 主畫面 ===== */
 function render(){recompute();renderSide();const m=$('#main');
   if(!S.files.length&&S.route.v!=='home')S.route={v:'home'};
-  if(S.route.v==='files'&&!ME.is_admin)S.route={v:'home'};
-  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine})[S.route.v](m);}
+  if((S.route.v==='files'||S.route.v==='review')&&!ME.is_admin)S.route={v:'home'};
+  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine,review:vReview})[S.route.v](m);}
 
 function vHome(m){
   const g=subjGroups(),cc=catCount(),qn=S.questions.length;
   const inc=S.questions.filter(q=>!['skip'].includes(CLS.get(q.qid).mode)).length;
   const multi=S.questions.filter(q=>CLS.get(q.qid).cats.length>1).length;
-  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷（ZIP、PDF、JPG、PNG）或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">上傳 PDF、JPG、PNG或 ZIP 壓縮檔</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人可見。</div></div>';
+  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷（ZIP、PDF、JPG、PNG）或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">可直接上傳 PDF、JPG、PNG，或 ZIP 壓縮檔（內含 PDF、DOCX、TXT、JPG、PNG 與 ZIP）。PDF 需有文字層才能自動切題；圖片會存成可檢視、下載的檔案，不切題。GIF、HTML 檔會自動略過。</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
   if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP、PDF 或圖片檔。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
-  h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span><a class="lk" data-go="mine">各類科正確率 →</a></div></div>';
+  h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span><a class="lk" data-go="mine">我的各類科正確率 →</a></div></div>';
   h+='<div class="card"><h2 class="pg">科目</h2><ul class="rows">';
   for(const [k,fs] of g){const yrs=[...new Set(fs.map(f=>f.meta.year).filter(Boolean))].sort((a,b)=>b-a);const n=fs.reduce((a,f)=>a+f.qids.length,0);
     h+='<li><div class="nm"><a data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>'+(k===UNSUB?' <span class="tag warn">請到匯入紀錄指定科目</span>':'')+'<div class="meta">'+(yrs.length?yrs.length+' 個年度（'+yrs[yrs.length-1]+'–'+yrs[0]+'）':'尚無檔案')+'・'+n+' 題</div></div>'+(n?'<button class="btn sm" data-go="set" data-kind="subj" data-k="'+esc(k)+'" data-mode="quiz">刷題</button>':'')+'</li>';}
@@ -728,7 +748,7 @@ function setInfo(){
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
   else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類':'僅物理鑑識、刑事化學、刑事生物三科的題目依關鍵字分類；一題可屬多個類科';}
-  else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
+  else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='全體最常答錯的題目';sub='至少 3 次作答、依全體答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯或標記「還不熟」的題目；答對後會自動移出。';}
@@ -742,7 +762,8 @@ function vSet(m){
   const subs=[...new Set(info.list.map(q=>q.subject))];
   fl.y=fl.y.filter(y=>yrs.includes(+y));
   let list=info.list.filter(q=>(!fl.q||qtext(q).includes(fl.q))&&(!fl.y.length||fl.y.includes(String(q.year)))&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t));
-  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button></div></div>';
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
+  if(r.kind==='cat'&&r.mode==='mat'){m.innerHTML=h+'<div id="body"></div>';m.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});matView($('#body'),r.k);return;}
   h+='<div class="toolbar"><input type="search" id="fq" placeholder="搜尋題目文字" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option'+(s===fl.s?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
   const pinfo=[(fl.y.length?'年份 '+fl.y.length+' 個':'全部年份'),'匯出'].join('・');
   h+='<details class="fold" id="fold"'+(S.foldOpen?' open':'')+'><summary><span>年份篩選・匯出・說明</span><span class="note">'+esc(pinfo)+'</span></summary><div class="foldin">'+(info.sub?'<div class="note" style="margin:0 0 10px">'+esc(info.sub)+'</div>':'');
@@ -837,7 +858,7 @@ function listView(el,list,editOpen){
     const {stem,opts}=qparts(q),ans=ansOf(q);
     h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>';
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
-    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+statHTML(q)+(editable(q)?edHTML(q,editOpen):'')+'</li>';
+    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">大家的答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+statHTML(q)+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
   el.innerHTML=h+'</ol></div>';
   el.onclick=async e=>{
@@ -882,6 +903,7 @@ function quizView(el,list){
     else if(ans==='#')h+='<div class="verdict na">一律給分（#）。</div>';
     else h+='<div class="verdict '+(ans.includes(c.sel)?'ok':'bad')+'">'+(ans.includes(c.sel)?'答對了！':'答錯了，正解是 '+esc(ans))+'</div>';
   }
+  if(c.done&&!isMC&&S.postsOK)h+='<div class="sapanel">'+saPanelHTML(q,c.text||'')+'</div>';
   if(c.done)h+=maHTML(q,true)+(!isMC&&!S.ma[q.qid]?'<div class="statline">本題尚無參考答案。</div>':'')+statHTML(q);
   h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button>';
   if(!c.done){h+=isMC?'<span><button class="btn sm" id="skip">稍後再做</button> <button class="btn primary" id="go" '+(c.sel?'':'disabled')+'>提交答案</button></span>':'<button class="btn primary" id="go">寫完了，自我評分</button>';}
@@ -986,6 +1008,102 @@ function vStatsDetail(m,k){
   $('#minN').onchange=e=>{S.minN=+e.target.value;render();};
   const sq=$('#sq');if(sq)sq.onclick=()=>{S.route={v:'set',kind:'rank',k:k,mode:'quiz'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);};
 }
+/* ===== 投稿：補充資料與申論題答案分享 ===== */
+const MAT_COLS='id,cat,title,body,file_path,file_name,author_name,anonymous,reviewed,created_at,updated_at';
+const SA_COLS='id,qid,body,file_path,file_name,author_name,anonymous,reviewed,created_at,updated_at';
+const MAXF=20*1024*1024;
+S.authors={};S.openSA=new Set();
+async function loadAuthors(){try{const {data}=await SB.rpc('post_authors');S.authors={};for(const r of data||[])S.authors[r.kind+r.id]=r;}catch(e){}}
+async function reloadPosts(){const [a,b]=await Promise.all([sbAll('materials',MAT_COLS),sbAll('shared_answers',SA_COLS)]);S.mats=a;S.sas=b;if(ME.is_admin)await loadAuthors();}
+const fmtT=t=>{try{return new Date(t).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(e){return ''}};
+function postHTML(p,kind){
+  const real=ME.is_admin&&S.authors[kind+p.id];
+  const who=p.anonymous?'匿名':(p.author_name||'使用者');
+  const long=(p.body||'').length>300;
+  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta"><b>'+esc(who)+'</b>'+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+'</div>';
+  if(kind==='m')h+='<div class="ptitle">'+esc(p.title)+'</div>';
+  if(p.body)h+='<div class="pbody'+(long?' clip':'')+'">'+esc(p.body)+'</div>'+(long?'<button class="lk" data-pmore>展開全文</button>':'');
+  h+='<div class="pact">'+(p.file_path?'<button class="btn sm" data-pdl="'+kind+'|'+p.id+'">附件：'+esc(p.file_name||'下載')+'</button>':'');
+  if(ME.is_admin)h+=(p.reviewed?'':'<button class="btn sm" data-prev="'+kind+'|'+p.id+'">標記已審閱</button>')+'<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">編輯</button><button class="btn sm" data-pdel="'+kind+'|'+p.id+'">刪除</button>';
+  h+='</div>';
+  if(ME.is_admin)h+='<div class="pedit hidden">'+(kind==='m'?'<input class="pin" data-f="title" value="'+esc(p.title)+'">':'')+'<textarea class="pta" data-f="body">'+esc(p.body||'')+'</textarea>'+(p.file_path?'<label class="note"><input type="checkbox" data-f="rmfile"> 移除附件</label>':'')+'<div class="err"></div><div class="pact"><button class="btn sm primary" data-psave="'+kind+'|'+p.id+'">儲存修改</button></div></div>';
+  return h+'</div>';
+}
+function formHTML(kind,ctx,prefill){
+  return '<div class="pform" data-pform="'+kind+'|'+esc(ctx)+'">'+(kind==='m'?'<input class="pin" data-f="title" placeholder="標題（必填），例如：玻璃折射率量測整理">':'')+
+   '<textarea class="pta" data-f="body" placeholder="'+(kind==='m'?'內容說明或整理重點':'你的答案（可直接修改上面寫的內容）')+'">'+esc(prefill||'')+'</textarea>'+
+   '<div class="prow"><label class="note">附件（選填，20 MB 以內）<input type="file" data-f="file"></label></div>'+
+   '<div class="prow"><span class="note">發表身分：</span><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="0" checked> 具名（'+esc(ME.name)+'）</label><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="1"> 匿名</label></div>'+
+   '<div class="err"></div><div class="pact"><button class="btn sm primary" data-psubmit="'+kind+'|'+esc(ctx)+'">'+(kind==='m'?'提交補充資料':'分享我的答案')+'</button></div></div>';
+}
+function saPanelHTML(q,prefill){
+  const list=S.sas.filter(x=>x.qid===q.qid).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  return '<div class="sah">大家的答案（'+list.length+'）</div>'+(list.length?list.map(p=>postHTML(p,'a')).join(''):'<div class="note">還沒有人分享答案。</div>')+
+   '<details class="pshare"><summary>分享我的答案給大家參考</summary>'+formHTML('a',q.qid,prefill)+'</details>';
+}
+function matView(el,cat){
+  if(!S.postsOK){el.innerHTML='<div class="card note">補充資料功能尚未啟用：請管理者在 Supabase 執行 update_v3_投稿.sql。</div>';return;}
+  const list=S.mats.filter(x=>x.cat===cat).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  el.innerHTML='<div class="card"><details class="pshare"'+(list.length?'':' open')+'><summary>上傳補充資料到「'+esc(cat)+'」</summary>'+formHTML('m',cat,'')+'</details></div><div class="card"><div class="sah">補充資料（'+list.length+'）</div>'+(list.length?list.map(p=>postHTML(p,'m')).join(''):'<div class="note">這個類科還沒有補充資料。</div>')+'</div>';
+}
+async function uploadShared(file){
+  if(file.size>MAXF)throw new Error('附件超過 20 MB');
+  const ext=((file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8))||'bin';
+  const id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+  const path=id+'.'+ext;
+  const {error}=await SB.storage.from('shared').upload(path,file,{contentType:file.type||'application/octet-stream'});
+  if(error)throw new Error('附件上傳失敗：'+error.message);
+  return {file_path:path,file_name:file.name};
+}
+const postOf=(kind,id)=>(kind==='m'?S.mats:S.sas).find(x=>x.id===id);
+const tblOf=kind=>kind==='m'?'materials':'shared_answers';
+$('#main').addEventListener('click',async e=>{
+  const t=e.target;let b;
+  if((b=t.closest('[data-ptoggle]'))){const id=b.dataset.ptoggle,el=document.getElementById(id);if(el){const h=el.classList.toggle('hidden');h?S.openSA.delete(id):S.openSA.add(id);}return;}
+  if((b=t.closest('[data-pmore]'))){const bd=b.previousElementSibling;const o=bd.classList.toggle('clip');b.textContent=o?'展開全文':'收合';return;}
+  if((b=t.closest('[data-pdl]'))){const [k,id]=b.dataset.pdl.split('|');const p=postOf(k,id);b.disabled=true;try{const {data,error}=await SB.storage.from('shared').download(p.file_path);if(error)throw error;saveBlob(p.file_name||'附件',data);}catch(err){toast('下載失敗：'+(err.message||err));}b.disabled=false;return;}
+  if((b=t.closest('[data-pedit]'))){b.closest('.post').querySelector('.pedit').classList.toggle('hidden');return;}
+  if((b=t.closest('[data-prev]'))){const [k,id]=b.dataset.prev.split('|');const {error}=await SB.from(tblOf(k)).update({reviewed:true}).eq('id',id);if(error){toast('操作失敗：'+error.message);return;}postOf(k,id).reviewed=true;render();return;}
+  if((b=t.closest('[data-pdel]'))){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='確定刪除？';return;}const [k,id]=b.dataset.pdel.split('|');const p=postOf(k,id);b.disabled=true;
+    if(p.file_path)await SB.storage.from('shared').remove([p.file_path]);
+    const {error}=await SB.from(tblOf(k)).delete().eq('id',id);if(error){toast('刪除失敗：'+error.message);b.disabled=false;return;}
+    if(k==='m')S.mats=S.mats.filter(x=>x.id!==id);else S.sas=S.sas.filter(x=>x.id!==id);toast('已刪除');render();return;}
+  if((b=t.closest('[data-psave]'))){const [k,id]=b.dataset.psave.split('|');const box=b.closest('.pedit'),err=box.querySelector('.err');const p=postOf(k,id);
+    const upd={body:box.querySelector('[data-f=body]').value.trim(),updated_at:new Date().toISOString(),reviewed:true};
+    if(k==='m'){upd.title=box.querySelector('[data-f=title]').value.trim();if(!upd.title){err.textContent='標題不能空白';return;}}
+    const rm=box.querySelector('[data-f=rmfile]');if(rm&&rm.checked){upd.file_path=null;upd.file_name=null;}
+    if(!upd.body&&!(p.file_path&&!(rm&&rm.checked))){err.textContent='內容與附件不能都空白';return;}
+    b.disabled=true;const {error}=await SB.from(tblOf(k)).update(upd).eq('id',id);
+    if(error){err.textContent='儲存失敗：'+error.message;b.disabled=false;return;}
+    if(rm&&rm.checked&&p.file_path)await SB.storage.from('shared').remove([p.file_path]);
+    Object.assign(p,upd);toast('已儲存修改');render();return;}
+  if((b=t.closest('[data-psubmit]'))){const [k,ctx]=b.dataset.psubmit.split('|');const f=b.closest('.pform'),err=f.querySelector('.err');err.textContent='';
+    const body=f.querySelector('[data-f=body]').value.trim(),title=k==='m'?f.querySelector('[data-f=title]').value.trim():'';const file=f.querySelector('[data-f=file]').files[0];
+    const anon=f.querySelector('input[type=radio]:checked').value==='1';
+    if(k==='m'&&!title){err.textContent='請輸入標題';return;}
+    if(!body&&!file){err.textContent=k==='m'?'請填寫內容或附上檔案':'請填寫答案或附上檔案';return;}
+    if(file&&file.size>MAXF){err.textContent='附件超過 20 MB';return;}
+    b.disabled=true;b.textContent='上傳中…';
+    try{const row=k==='m'?{cat:ctx,title,body:body||null,anonymous:anon}:{qid:ctx,body:body||null,anonymous:anon};
+      if(file)Object.assign(row,await uploadShared(file));
+      const {error}=await SB.from(tblOf(k)).insert(row);if(error)throw new Error(error.message);
+      await reloadPosts();if(k==='a')S.openSA.add('sa-'+ctx);toast(anon?'已匿名發表':'已具名發表');render();
+    }catch(x){err.textContent='送出失敗：'+(x.message||x);b.disabled=false;b.textContent=k==='m'?'提交補充資料':'分享我的答案';}
+    return;}
+});
+function vReview(m){
+  const tab=S.revTab||'m',only=S.revOnly!==false;
+  const src=tab==='m'?S.mats:S.sas;const list=src.filter(x=>!only||!x.reviewed).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  const un=k=>(k==='m'?S.mats:S.sas).filter(x=>!x.reviewed).length;
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">審閱投稿</h2><span class="sp"></span><div class="seg"><button data-rt="m" class="'+(tab==='m'?'on':'')+'">補充資料（未審 '+un('m')+'）</button><button data-rt="a" class="'+(tab==='a'?'on':'')+'">申論題答案（未審 '+un('a')+'）</button></div></div>';
+  h+='<div class="toolbar"><label class="note"><input type="checkbox" id="ronly"'+(only?' checked':'')+'> 只顯示未審閱</label><span class="note">共 '+list.length+' 則；匿名投稿會在括號中顯示實際發表者，僅管理者可見。</span></div>';
+  if(!S.postsOK){m.innerHTML=h+'<div class="card note">尚未啟用：請在 Supabase 執行 update_v3_投稿.sql。</div>';return;}
+  h+='<div class="card">'+(list.length?list.map(p=>{let ctx='';if(tab==='m')ctx='<div class="note">類科：<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(p.cat)+'" data-mode="mat">'+esc(p.cat)+'</a></div>';else{const q=S.questions.find(x=>x.qid===p.qid);ctx=q?'<div class="note">'+esc(q.subject)+'・'+(q.year||'')+' 年・'+esc(qLabel(q))+'　'+esc(qparts(q).stem.replace(/\s+/g,' ').slice(0,60))+'…</div>':'';}return '<div class="revi">'+ctx+postHTML(p,tab)+'</div>';}).join(''):'<div class="note">沒有'+(only?'未審閱的':'')+'投稿。</div>')+'</div>';
+  m.innerHTML=h;bindGo(m);
+  m.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{S.revTab=b.dataset.rt;render();});
+  $('#ronly').onchange=e=>{S.revOnly=e.target.checked;render();};
+}
+
 /* ===== 登入 ===== */
 function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList.toggle('hidden',!on);}
 function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
