@@ -130,6 +130,12 @@ th{color:var(--muted);font-weight:500}
 .ma .src{margin-top:8px;font-size:.8rem;color:var(--muted)}
 .ma.part{border-left-color:var(--warn);background:var(--warn-soft)}.ma.part h4{color:var(--warn)}
 .ma.none{border-left-color:var(--line);background:var(--bg)}.ma.none h4{color:var(--muted)}
+.yrbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px}
+.yrbox .lbl,.expbar .lbl{font-size:.84rem;color:var(--muted);margin-right:2px}
+.yck{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.84rem;cursor:pointer;background:var(--card);user-select:none}
+.yck input{margin:0}
+.yck.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.expbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px}
 .statline{font-size:.84rem;color:var(--muted);margin-top:8px}
 .scrim{display:none}
 @media (max-width:860px){
@@ -656,20 +662,77 @@ function setInfo(){
 }
 function vSet(m){
   const r=S.route,info=setInfo();
-  const fl=S.filt||(S.filt={q:'',y:'',s:'',t:''});
+  const fl=S.filt||(S.filt={q:'',y:[],s:'',t:''});
+  if(!Array.isArray(fl.y))fl.y=fl.y?[fl.y]:[];
   const yrs=[...new Set(info.list.map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
   const subs=[...new Set(info.list.map(q=>q.subject))];
-  let list=info.list.filter(q=>(!fl.q||qtext(q).includes(fl.q))&&(!fl.y||String(q.year)===fl.y)&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t));
+  fl.y=fl.y.filter(y=>yrs.includes(+y));
+  let list=info.list.filter(q=>(!fl.q||qtext(q).includes(fl.q))&&(!fl.y.length||fl.y.includes(String(q.year)))&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t));
   let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button></div></div>';
   if(info.sub)h+='<div class="note" style="margin:-6px 0 10px">'+esc(info.sub)+'</div>';
-  h+='<div class="toolbar"><input type="search" id="fq" placeholder="搜尋題目文字" value="'+esc(fl.q)+'">'+(yrs.length>1?'<select id="fy"><option value="">全部年度</option>'+yrs.map(y=>'<option'+(String(y)===fl.y?' selected':'')+'>'+y+'</option>').join('')+'</select>':'')+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option'+(s===fl.s?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
+  h+='<div class="toolbar"><input type="search" id="fq" placeholder="搜尋題目文字" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option'+(s===fl.s?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
+  if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
+  h+='<div class="expbar"><span class="lbl">匯出目前 '+list.length+' 題</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><label class="note"><input type="checkbox" id="exa"'+(S.expAns!==false?' checked':'')+'> 含答案與參考答案</label></div>';
   m.innerHTML=h+'<div id="body"></div>';
   m.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
-  const upd=()=>{fl.q=$('#fq').value.trim();fl.y=$('#fy')?$('#fy').value:'';fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft').value;S.quiz=null;render();const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);};
-  $('#fq').addEventListener('change',upd);$('#fq').addEventListener('keydown',e=>{if(e.key==='Enter')upd();});
-  ['#fy','#fs','#ft'].forEach(s=>{const el=$(s);if(el)el.onchange=upd;});
+  const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft').value;fl.y=[...m.querySelectorAll('.yck input:checked')].map(x=>x.value);S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
+  $('#fq').addEventListener('change',()=>upd(true));$('#fq').addEventListener('keydown',e=>{if(e.key==='Enter')upd(true);});
+  ['#fs','#ft'].forEach(s=>{const el=$(s);if(el)el.onchange=()=>upd();});
+  m.querySelectorAll('.yck input').forEach(c=>c.onchange=()=>upd());
+  const ya=$('#yall');if(ya)ya.onclick=()=>{m.querySelectorAll('.yck input').forEach(c=>c.checked=true);upd();};
+  const yn=$('#ynone');if(yn)yn.onclick=()=>{m.querySelectorAll('.yck input').forEach(c=>c.checked=false);upd();};
+  $('#exa').onchange=e=>{S.expAns=e.target.checked;};
+  const ttl=()=>info.title+(fl.y.length?'（'+fl.y.slice().sort().join('、')+' 年）':'')+(fl.s?'・'+fl.s:'')+(fl.t?'・'+fl.t:'')+(fl.q?'・含「'+fl.q+'」':'');
+  $('#exw').onclick=()=>exportDocx(list,ttl(),$('#exa').checked);
+  $('#exp').onclick=()=>exportPdf(list,ttl(),$('#exa').checked);
   if(!list.length){$('#body').innerHTML='<div class="card note">沒有符合的題目。</div>';return;}
   r.mode==='quiz'?quizView($('#body'),list):listView($('#body'),list,r.kind==='manual');
+}
+/* ===== 匯出 Word / PDF ===== */
+function expItems(list,withAns){
+  return list.map(q=>{const {stem,opts}=qparts(q);const a=withAns?ansOf(q):null;const ma=withAns?S.ma[q.qid]:null;
+    return {head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),stem,opts,ans:a,
+      ma:ma?{title:(q.type==='申論'?'參考答案':'詳解')+'（'+((COV[ma.coverage]||COV.full)[0])+'）',text:clean((q.type==='申論'?ma.answer:(ma.explain||ma.answer))||''),src:(ma.sources||[]).map(x=>(x.doc||'')+(x.loc?'（'+x.loc+'）':'')).join('；')}:null};});
+}
+const fnSafe=s=>String(s).replace(/[\\/:*?"<>|]/g,'_').slice(0,80);
+async function exportDocx(list,title,withAns){
+  const X=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const run=(t,o)=>{o=o||{};return '<w:r><w:rPr>'+(o.b?'<w:b/>':'')+(o.color?'<w:color w:val="'+o.color+'"/>':'')+(o.sz?'<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>':'')+'</w:rPr><w:t xml:space="preserve">'+X(t)+'</w:t></w:r>';};
+  const para=(t,o)=>{o=o||{};const lines=String(t).split('\n');return '<w:p><w:pPr>'+(o.style?'<w:pStyle w:val="'+o.style+'"/>':'')+(o.keep?'<w:keepNext/>':'')+(o.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.shade+'"/>':'')+'<w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after==null?60:o.after)+'"/>'+(o.ind?'<w:ind w:left="'+o.ind+'" w:hanging="'+(o.hang||0)+'"/>':'')+'</w:pPr>'+lines.map((l,i)=>(i?'<w:r><w:br/></w:r>':'')+run(l,o)).join('')+'</w:p>';};
+  let body=para(title,{style:'Title',after:120})+para('共 '+list.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW'),{color:'666666',sz:20,after:240});
+  expItems(list,withAns).forEach((it,i)=>{
+    body+=para((i+1)+'. '+it.head+(it.cats?'　〔'+it.cats+'〕':''),{style:'Heading2',keep:true,before:240});
+    body+=para(it.stem,{after:80,keep:!!it.opts.length});
+    it.opts.forEach((o,k)=>{body+=para('('+o.k+') '+o.t,{ind:480,hang:480,after:20,keep:k<it.opts.length-1});});
+    if(withAns&&it.opts.length)body+=para('答案：'+(it.ans||'無標準答案資料'),{b:true,color:'1F7A4A',before:60});
+    if(it.ma){body+=para(it.ma.title,{b:true,color:'1F7A4A',before:80,after:20,shade:'E3F3EA',keep:true});body+=para(it.ma.text,{shade:'E3F3EA',after:20});if(it.ma.src)body+=para('出處：'+it.ma.src,{color:'666666',sz:18,shade:'E3F3EA'});}
+  });
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1304" w:bottom="1440" w:left="1304" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const font='<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="標楷體" w:cs="Times New Roman"/>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>'+font+'<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="320" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="CCCCCC"/></w:pBdr><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="2F5D8A"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style></w:styles>';
+  const z=new JSZip();
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',{createFolders:false});
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',{createFolders:false});
+  z.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',{createFolders:false});
+  z.file('word/document.xml',doc,{createFolders:false});z.file('word/styles.xml',styles,{createFolders:false});
+  const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  saveBlob(fnSafe(title)+'.docx',blob);toast('已產生 Word 檔');
+}
+function exportPdf(list,title,withAns){
+  const E=esc;
+  let h='<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4;margin:18mm 16mm}body{font-family:"DFKai-SB","BiauKai","標楷體","Kaiti TC","Noto Serif TC",serif;font-size:12pt;line-height:1.6;color:#000}h1{font-size:18pt;text-align:center;margin:0 0 4px}.sub{text-align:center;color:#555;font-size:10pt;margin-bottom:14px}.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px}.hd{font-weight:700;color:#2f5d8a;border-bottom:1px solid #ccc;font-size:11pt;margin-bottom:4px;break-after:avoid}.st{white-space:pre-wrap}.op{padding-left:2.2em;text-indent:-2.2em;margin:1px 0}.an{color:#1f7a4a;font-weight:700;margin-top:4px}.ma{background:#e3f3ea;border-left:3px solid #1f7a4a;padding:6px 10px;margin-top:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ma b{color:#1f7a4a}.ma .tx{white-space:pre-wrap}.ma .src{color:#555;font-size:9pt;margin-top:4px}</style></head><body><h1>'+E(title)+'</h1><div class="sub">共 '+list.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW')+'</div>';
+  expItems(list,withAns).forEach((it,i)=>{
+    h+='<div class="q"><div class="hd">'+(i+1)+'. '+E(it.head)+(it.cats?'　〔'+E(it.cats)+'〕':'')+'</div><div class="st">'+E(it.stem)+'</div>'+it.opts.map(o=>'<div class="op">('+o.k+') '+E(o.t)+'</div>').join('');
+    if(withAns&&it.opts.length)h+='<div class="an">答案：'+E(it.ans||'無標準答案資料')+'</div>';
+    if(it.ma)h+='<div class="ma"><b>'+E(it.ma.title)+'</b><div class="tx">'+E(it.ma.text)+'</div>'+(it.ma.src?'<div class="src">出處：'+E(it.ma.src)+'</div>':'')+'</div>';
+    h+='</div>';
+  });
+  h+='</body></html>';
+  let fr=$('#printframe');if(fr)fr.remove();
+  fr=document.createElement('iframe');fr.id='printframe';fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr);
+  fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(e){toast('無法開啟列印視窗：'+e.message);}},300);};
+  fr.srcdoc=h;
+  toast('列印視窗開啟後，「目的地」請選「另存為 PDF」',6000);
 }
 function tagsHTML(q,showSrc){
   const c=CLS.get(q.qid);let t='';
