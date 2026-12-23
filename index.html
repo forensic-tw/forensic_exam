@@ -150,6 +150,28 @@ th{color:var(--muted);font-weight:500}
 .foldin .yrbox{margin:0 0 10px}
 .foldin .expbar{margin:0}
 .expbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.stile{font:inherit;color:inherit;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:4px}
+.stile:hover{border-color:var(--accent)}
+.stile.empty{opacity:.55}
+.stile .t{font-weight:600}
+.stile .m{font-size:.76rem;color:var(--muted)}
+.big2{font-size:1.6rem;font-weight:800;line-height:1.2;color:var(--muted)}
+.big2.bad{color:var(--bad)}.big2.warn{color:var(--warn)}.big2.ok{color:var(--ok)}
+.bar2{height:6px;background:var(--line);border-radius:4px;overflow:hidden;flex:1;min-width:60px}
+.bar2.big{height:10px;max-width:260px}
+.bar2 i{display:block;height:100%;border-radius:4px}
+.bar2 i.bad{background:var(--bad)}.bar2 i.warn{background:var(--warn)}.bar2 i.ok{background:var(--ok)}
+h3.sh{font-size:.9rem;color:var(--muted);margin:6px 0 8px;font-weight:600}
+ol.rank{list-style:none;margin:0;padding:0}
+ol.rank>li{display:flex;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+ol.rank>li:last-child{border-bottom:0}
+ol.rank>li:hover{background:var(--accent-soft)}
+.rk{flex:0 0 32px;height:32px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted)}
+ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
+.rb{flex:1;min-width:0}
+.rs{font-size:.95rem;margin:2px 0 6px}
+.rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .statline{font-size:.84rem;color:var(--muted);margin-top:8px}
 .scrim{display:none}
 @media (max-width:860px){
@@ -314,12 +336,14 @@ async function loadAll(){
   S.overrides={};for(const o of ov)S.overrides[o.qid]=(o.cats||[]).filter(c=>c!=='特論');
   S.subjOv={};for(const f of S.files)if(f.subject_override)S.subjOv[f.id]=f.subject_override;
   S.ma={};for(const a of ma)S.ma[a.qid]=a;
+  S.myAtt=att.filter(a=>a.correct!=null).map(a=>({qid:a.qid,ok:a.correct}));
   S.prac={res:{},wrong:{}};for(const a of att)applyAttempt(a.qid,a.correct);
   await loadStats();
 }
 function applyAttempt(qid,ok){if(ok==null)return;S.prac.res[qid]=ok?'ok':'bad';if(ok)delete S.prac.wrong[qid];else S.prac.wrong[qid]=1;}
 async function loadStats(){S.stats={};try{const {data,error}=await SB.rpc('question_stats');if(error)throw error;for(const r of data||[])S.stats[r.qid]={n:+r.n,wrong:+r.wrong,users:+r.users};}catch(e){}}
 async function recordAttempt(qid,choice,ok,self){
+  if(ok!=null)(S.myAtt=S.myAtt||[]).push({qid,ok});
   const first=!(qid in S.prac.res);applyAttempt(qid,ok);
   const st=S.stats[qid]||(S.stats[qid]={n:0,wrong:0,users:0});st.n++;if(!ok)st.wrong++;if(first&&ok!=null)st.users++;
   const {error}=await SB.from('attempts').insert({qid,choice:choice||null,correct:ok,self_grade:!!self});
@@ -596,6 +620,7 @@ function renderSide(){
   for(const n of GEN_CATS)h+='<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
   h+='<h2>練習與統計</h2>';
   h+='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
+  h+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
   h+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
   if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button>';
   $('#side').innerHTML=h;
@@ -618,7 +643,7 @@ if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
 function render(){recompute();renderSide();const m=$('#main');
   if(!S.files.length&&S.route.v!=='home')S.route={v:'home'};
   if(S.route.v==='files'&&!ME.is_admin)S.route={v:'home'};
-  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats})[S.route.v](m);}
+  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine})[S.route.v](m);}
 
 function vHome(m){
   const g=subjGroups(),cc=catCount(),qn=S.questions.length;
@@ -626,7 +651,7 @@ function vHome(m){
   const multi=S.questions.filter(q=>CLS.get(q.qid).cats.length>1).length;
   let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷 ZIP 或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">支援 ZIP 內的 PDF（需有文字層）、DOCX、TXT，以及 ZIP 內的 ZIP；檔案只在你的瀏覽器中處理。</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
   if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
-  h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span></div></div>';
+  h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span><a class="lk" data-go="mine">我的各類科正確率 →</a></div></div>';
   h+='<div class="card"><h2 class="pg">科目</h2><ul class="rows">';
   for(const [k,fs] of g){const yrs=[...new Set(fs.map(f=>f.meta.year).filter(Boolean))].sort((a,b)=>b-a);const n=fs.reduce((a,f)=>a+f.qids.length,0);
     h+='<li><div class="nm"><a data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>'+(k===UNSUB?' <span class="tag warn">請到匯入紀錄指定科目</span>':'')+'<div class="meta">'+(yrs.length?yrs.length+' 個年度（'+yrs[yrs.length-1]+'–'+yrs[0]+'）':'尚無檔案')+'・'+n+' 題</div></div>'+(n?'<button class="btn sm" data-go="set" data-kind="subj" data-k="'+esc(k)+'" data-mode="quiz">刷題</button>':'')+'</li>';}
@@ -672,6 +697,7 @@ function setInfo(){
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
   else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類':'僅物理鑑識、刑事化學、刑事生物三科的題目依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
+  else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='全體最常答錯的題目';sub='至少 3 次作答、依全體答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯或標記「還不熟」的題目；答對後會自動移出。';}
   return {list:list.sort(qsByYear),title,sub};
@@ -854,19 +880,81 @@ function vFiles(m){
   m.onchange=async e=>{const sel=e.target.closest('[data-sf]');if(!sel)return;const fid=sel.dataset.sf,f=fileOf(fid);delete S.subjOv[fid];const auto=subjOf(f);await saveSubjOv(fid,sel.value===auto?null:sel.value);render();};
 }
 
-function hardList(){return Object.entries(S.stats).filter(([id,st])=>st.n>=3&&st.wrong>0&&S.questions.some(q=>q.qid===id)).map(([qid,st])=>({qid,...st,rate:st.wrong/st.n})).sort((a,b)=>b.rate-a.rate||b.n-a.n).slice(0,50);}
-function vStats(m){
-  const cc=new Map();
-  for(const q of S.questions){const st=S.stats[q.qid];for(const c of CLS.get(q.qid).cats){const x=cc.get(c)||{q:0,done:0,n:0,w:0};x.q++;if(st&&st.n){x.done++;x.n+=st.n;x.w+=st.wrong;}cc.set(c,x);}}
-  const tot=Object.values(S.stats).reduce((a,s)=>({n:a.n+s.n,w:a.w+s.wrong}),{n:0,w:0});
-  const hard=hardList();
-  let h='<h2 class="pg">匿名統計</h2><div class="card"><div class="stats"><span>作答統計 <b>'+tot.n+'</b> 次</span><span>答錯率統計 <b>'+(tot.n?Math.round(tot.w/tot.n*100)+'%':'–')+'</b></span><span>有人作答過的題目 <b>'+Object.keys(S.stats).length+'</b></span></div><div class="note" style="margin-top:6px">匿名統計作答次數與答錯率</div></div>';
-  h+='<div class="card"><h2 class="pg">各類科答錯率</h2><table><tr><th>類科</th><th>題數</th><th>有人作答</th><th>作答次數</th><th>答錯率</th></tr>'+ALL_CATS.filter(c=>cc.has(c)).map(c=>{const x=cc.get(c);return '<tr><td><a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a></td><td>'+x.q+'</td><td>'+x.done+'</td><td>'+x.n+'</td><td>'+(x.n?Math.round(x.w/x.n*100)+'%':'–')+'</td></tr>';}).join('')+'</table></div>';
-  h+='<div class="card"><div class="toolbar"><h2 class="pg" style="margin:0">最常答錯的題目</h2><span class="sp"></span>'+(hard.length?'<button class="btn sm primary" data-go="set" data-kind="hard" data-mode="quiz">刷這些題目</button>':'')+'</div>';
-  h+=hard.length?'<ul class="rows">'+hard.slice(0,20).map(x=>{const q=S.questions.find(y=>y.qid===x.qid);return '<li><div class="nm">'+esc(qparts(q).stem.slice(0,60))+'<div class="meta">'+esc(q.subject)+'・'+(q.year||'')+' 年・'+esc(qLabel(q))+'</div></div><span class="tag bad">答錯率 '+Math.round(x.rate*100)+'%（'+x.n+' 次）</span></li>';}).join('')+'</ul>':'<div class="note">累積至少 3 次作答的題目後出現。</div>';
-  m.innerHTML=h+'</div>';bindGo(m);
+function vMine(m){
+  const att=S.myAtt||[];
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+  const agg=keyFn=>{const mp=new Map();for(const a of att){const q=S.questions.find(x=>x.qid===a.qid);if(!q)continue;for(const k of keyFn(q)){const x=mp.get(k)||{n:0,ok:0,qs:new Set(),lastOk:0};x.n++;if(a.ok)x.ok++;x.qs.add(a.qid);mp.set(k,x);}}
+    for(const x of mp.values())x.lastOk=[...x.qs].filter(id=>S.prac.res[id]==='ok').length;return mp;};
+  const totQ=new Map();for(const q of S.questions)for(const c of CLS.get(q.qid).cats)totQ.set(c,(totQ.get(c)||0)+1);
+  const subQ=new Map();for(const q of S.questions)subQ.set(q.subject,(subQ.get(q.subject)||0)+1);
+  const all={n:att.length,ok:att.filter(a=>a.ok).length};
+  const byCat=agg(q=>CLS.get(q.qid).cats),bySub=agg(q=>[q.subject]);
+  const allRate=k=>{let n=0,w=0;for(const q of S.questions){if(!CLS.get(q.qid).cats.includes(k))continue;const st=S.stats[q.qid];if(st){n+=st.n;w+=st.wrong;}}return n?Math.round((n-w)/n*100)+'%':'–';};
+  const row=(k,x,tot,link,cmp)=>{const r=x.n?x.ok/x.n:0;const cls=!x.n?'':r>=0.8?'ok':r>=0.6?'warn':'bad';return '<tr><td>'+link+'</td><td>'+x.qs.size+' / '+tot+'</td><td>'+x.n+'</td><td><span class="tag '+cls+'">'+pct(x.ok,x.n)+'</span></td><td>'+pct(x.lastOk,x.qs.size)+'</td>'+(cmp!==undefined?'<td class="note">'+cmp+'</td>':'')+'</tr>';};
+  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>作答 <b>'+all.n+'</b> 次</span><span>做過 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>整體正確率 <b>'+pct(all.ok,all.n)+'</b></span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b> 題</span></div><div class="note" style="margin-top:6px">只有你自己看得到。「正確率」以每一次作答計算；「目前已掌握」以每題最近一次作答是否答對計算。申論題以自我評分計入。</div></div>';
+  if(!all.n){m.innerHTML=h+'<div class="card note">還沒有作答紀錄，去刷幾題再回來看看。</div>';return;}
+  const cats=ALL_CATS.filter(c=>byCat.has(c)).sort((a,b)=>{const x=byCat.get(a),y=byCat.get(b);return x.ok/x.n-y.ok/y.n;});
+  h+='<div class="card" style="overflow-x:auto"><h2 class="pg">各類科（由低到高）</h2><table><tr><th>類科</th><th>做過 / 題數</th><th>作答次數</th><th>正確率</th><th>目前已掌握</th><th>全體正確率</th></tr>'+cats.map(c=>row(c,byCat.get(c),totQ.get(c)||0,'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a>',allRate(c))).join('')+'</table>';
+  const untouched=ALL_CATS.filter(c=>!byCat.has(c)&&totQ.get(c));
+  if(untouched.length)h+='<div class="note" style="margin-top:8px">還沒做過的類科：'+untouched.map(c=>'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'" data-mode="quiz">'+esc(c)+'</a>').join('、')+'</div>';
+  h+='</div><div class="card" style="overflow-x:auto"><h2 class="pg">各科目</h2><table><tr><th>科目</th><th>做過 / 題數</th><th>作答次數</th><th>正確率</th><th>目前已掌握</th></tr>'+[...bySub.keys()].map(k=>row(k,bySub.get(k),subQ.get(k)||0,'<a class="lk" data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>')).join('')+'</table></div>';
+  m.innerHTML=h;bindGo(m);
 }
-
+/* ===== 匿名統計：方塊 → 錯題排行 ===== */
+function wrongRank(cat){
+  const ys=S.statYears||[];
+  return S.questions.filter(q=>(!ys.length||ys.includes(String(q.year)))&&(!cat||cat==='__all'||CLS.get(q.qid).cats.includes(cat)||(cat.startsWith('s:')&&q.subject===cat.slice(2)))).map(q=>{const st=S.stats[q.qid];return st&&st.n?{q,qid:q.qid,n:st.n,wrong:st.wrong,users:st.users,rate:st.wrong/st.n}:null;}).filter(Boolean).sort((a,b)=>b.rate-a.rate||b.n-a.n||b.wrong-a.wrong);
+}
+function hardList(){return wrongRank('__all').filter(x=>x.n>=3&&x.wrong>0).slice(0,50);}
+const rateCls=r=>r>=0.5?'bad':r>=0.3?'warn':'ok';
+const barHTML=(r,big)=>'<div class="bar2'+(big?' big':'')+'"><i class="'+rateCls(r)+'" style="width:'+Math.max(2,Math.round(r*100))+'%"></i></div>';
+function statYearBox(){
+  const yrs=[...new Set(S.questions.filter(q=>S.stats[q.qid]).map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
+  S.statYears=(S.statYears||[]).filter(y=>yrs.includes(+y));const ys=S.statYears;
+  if(!yrs.length)return '';
+  return '<div class="yrbox" id="syb"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(ys.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(ys.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" data-ya="1">全選</button><button class="lk" data-ya="0">清除</button><span class="note">'+(ys.length?'統計 '+ys.slice().sort().join('、')+' 年':'未勾選＝全部年份')+'</span></div>';
+}
+function bindStatYears(m){
+  const box=m.querySelector('#syb');if(!box)return;
+  const upd=()=>{S.statYears=[...box.querySelectorAll('input:checked')].map(x=>x.value);render();};
+  box.querySelectorAll('input').forEach(c=>c.onchange=upd);
+  box.querySelectorAll('[data-ya]').forEach(b=>b.onclick=()=>{box.querySelectorAll('input').forEach(c=>c.checked=b.dataset.ya==='1');upd();});
+}
+function statLabel(k){return k==='__all'?'全部題目':k.startsWith('s:')?k.slice(2):k;}
+function vStats(m){
+  if(S.route.k)return vStatsDetail(m,S.route.k);
+  const ybox=statYearBox();const allr=wrongRank('__all');const tot=allr.reduce((a,x)=>({n:a.n+x.n,w:a.w+x.wrong}),{n:0,w:0});
+  const tile=(k,sub)=>{const rk=wrongRank(k);const n=rk.reduce((a,x)=>a+x.n,0),w=rk.reduce((a,x)=>a+x.wrong,0);const r=n?w/n:0;
+    return '<button class="stile'+(n?'':' empty')+'" data-sk="'+esc(k)+'"><div class="t">'+esc(statLabel(k))+'</div><div class="big2 '+(n?rateCls(r):'')+'">'+(n?Math.round(r*100)+'%':'–')+'</div><div class="m">答錯率'+(sub?'・'+sub:'')+'</div>'+barHTML(r)+'<div class="m">'+rk.length+' 題有人作答・'+n+' 次</div></button>';};
+  let h='<h2 class="pg">匿名統計</h2><div class="card"><div class="stats"><span>全體作答 <b>'+tot.n+'</b> 次</span><span>整體答錯率 <b>'+(tot.n?Math.round(tot.w/tot.n*100)+'%':'–')+'</b></span><span>有人作答過的題目 <b>'+allr.length+'</b></span></div><div class="note" style="margin-top:6px">只統計次數與答錯率，不顯示任何人的姓名或學號。點方塊可看該類科的錯題排行。</div></div>'+ybox;
+  h+='<div class="sgrid">'+tile('__all')+'</div>';
+  const cc=CAT_NAMES.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
+  if(cc.length)h+='<h3 class="sh">鑑識類科</h3><div class="sgrid">'+cc.map(c=>tile(c)).join('')+'</div>';
+  const gc=GEN_CATS.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
+  if(gc.length)h+='<h3 class="sh">一般科目類科</h3><div class="sgrid">'+gc.map(c=>tile(c)).join('')+'</div>';
+  const subs=SUBJ_NAMES.filter(k=>S.questions.some(q=>q.subject===k));
+  if(subs.length)h+='<h3 class="sh">科目</h3><div class="sgrid">'+subs.map(k=>tile('s:'+k)).join('')+'</div>';
+  m.innerHTML=h;
+  bindStatYears(m);
+  m.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{S.route={v:'stats',k:b.dataset.sk};render();window.scrollTo(0,0);});
+}
+function vStatsDetail(m,k){
+  const rk=wrongRank(k),minN=S.minN||1;
+  const list=rk.filter(x=>x.n>=minN);
+  let h='<div class="toolbar"><button class="btn sm" id="sback">← 匿名統計</button><h2 class="pg" style="margin:0">'+esc(statLabel(k))+'・錯題排行</h2><span class="sp"></span>'+(list.length?'<button class="btn sm primary" id="sq">依排行刷題</button>':'')+'</div>';
+  h+=statYearBox();
+  h+='<div class="toolbar"><span class="note">至少作答</span><select id="minN">'+[1,2,3,5,10].map(v=>'<option value="'+v+'"'+(v===minN?' selected':'')+'>'+v+' 次</option>').join('')+'</select><span class="note">'+list.length+' 題，依答錯率由高到低排列</span></div>';
+  if(!list.length){m.innerHTML=h+'<div class="card note">這個範圍還沒有符合條件的作答紀錄。</div>';}
+  else{
+    h+='<div class="card"><ol class="rank">'+list.map((x,i)=>{const q=x.q;const {stem}=qparts(q);return '<li data-q="'+x.qid+'"><div class="rk">'+(i+1)+'</div><div class="rb"><div class="qh">'+tagsHTML(q,true)+'</div><div class="rs">'+esc(qLabel(q))+'　'+esc(stem.replace(/\s+/g,' ').slice(0,80))+(stem.length>80?'…':'')+'</div><div class="rrow">'+barHTML(x.rate,true)+'<span class="tag '+rateCls(x.rate)+'">答錯率 '+Math.round(x.rate*100)+'%</span><span class="note">'+x.wrong+' / '+x.n+' 次・'+x.users+' 人</span></div></div></li>';}).join('')+'</ol></div>';
+    m.innerHTML=h;
+    m.querySelectorAll('.rank li').forEach(li=>li.onclick=()=>{S.route={v:'set',kind:'rank',k:k,mode:'quiz',start:li.dataset.q};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});
+  }
+  bindStatYears(m);
+  $('#sback').onclick=()=>{S.route={v:'stats'};render();};
+  $('#minN').onchange=e=>{S.minN=+e.target.value;render();};
+  const sq=$('#sq');if(sq)sq.onclick=()=>{S.route={v:'set',kind:'rank',k:k,mode:'quiz'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);};
+}
 /* ===== 登入 ===== */
 function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList.toggle('hidden',!on);}
 function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
