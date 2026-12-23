@@ -24,6 +24,12 @@ aside h2{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.06e
 .nav-a.on .c{color:inherit;opacity:.85}
 .nav-a.dim{opacity:.5}
 aside details{margin:0}
+aside .sidetop{display:flex;flex-direction:column;gap:2px}
+aside .sidetg{display:flex;gap:10px;justify-content:flex-end;padding:2px 8px 0;font-size:.78rem}
+aside details.sec{margin-top:10px}
+aside summary.sech{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.06em;padding:6px 8px}
+aside summary.sech .c{font-weight:400}
+aside .secb{padding-top:2px}
 aside summary{list-style:none;cursor:pointer;padding:5px 8px;border-radius:8px;font-size:.92rem;display:flex;justify-content:space-between;align-items:center}
 aside summary::-webkit-details-marker{display:none}
 aside summary::before{content:"▸";color:var(--muted);margin-right:6px;font-size:.75rem;transition:transform .15s;display:inline-block}
@@ -683,29 +689,28 @@ const dlName=f=>(f.meta&&f.meta.year?f.meta.year+'_':'')+baseName(f.name);
 function renderSide(){
   const r=S.route,g=subjGroups(),cc=catCount(),man=manualList().length;
   const on=(v,k)=>r.v===v&&(k===undefined||r.k===k)?' on':'';
-  const open=k=>S.sideOpen[k]!==false?' open':'';
-  let h='<button class="nav-a'+on('home')+'" data-go="home">總覽與匯入</button>';
-  h+='<h2>科目</h2>';
+  const catBtn=n=>'<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
+  const sec=(key,title,inner,cnt)=>'<details class="sec" data-sk="sec:'+key+'"'+(S.sideOpen['sec:'+key]!==false?' open':'')+'><summary class="sech"><span class="lbl">'+title+'</span>'+(cnt!=null&&cnt!==''?'<span class="c">'+cnt+'</span>':'')+'</summary><div class="secb">'+inner+'</div></details>';
+  let h='<div class="sidetop"><button class="nav-a'+on('home')+'" data-go="home">總覽與匯入</button><span class="sidetg"><button class="lk" data-sall="1" title="展開全部">全部展開</button><button class="lk" data-sall="0" title="收合全部">全部收合</button></span></div>';
+  let x='';
   for(const [k,fs] of g){
     const qn=fs.reduce((n,f)=>n+f.qids.length,0);
     const yrs=[...new Set(fs.map(f=>f.meta.year||0))].sort((a,b)=>b-a);
-    h+='<details data-sk="s:'+esc(k)+'"'+(S.sideOpen['s:'+k]?' open':'')+'><summary><span class="lbl">'+esc(k)+'</span><span class="c">'+qn+'</span></summary><div class="sub">';
-    h+='<button class="nav-a'+on('subj',k)+'" data-go="subj" data-k="'+esc(k)+'">全部年度・下載</button>';
+    x+='<details data-sk="s:'+esc(k)+'"'+(S.sideOpen['s:'+k]?' open':'')+'><summary><span class="lbl">'+esc(k)+'</span><span class="c">'+qn+'</span></summary><div class="sub">';
+    x+='<button class="nav-a'+on('subj',k)+'" data-go="subj" data-k="'+esc(k)+'">全部年度・下載</button>';
     for(const y of yrs){const fsY=fs.filter(f=>(f.meta.year||0)===y&&!f.meta.isAnswer);const n=fsY.reduce((a,f)=>a+f.qids.length,0);
-      h+='<button class="nav-a'+(r.v==='set'&&r.kind==='sy'&&r.k===k+'|'+y?' on':'')+(n?'':' dim')+'" data-go="set" data-kind="sy" data-k="'+esc(k+'|'+y)+'"><span>'+(y?y+' 年':'年度未辨識')+'</span><span class="c">'+n+'</span></button>';}
-    h+='</div></details>';
+      x+='<button class="nav-a'+(r.v==='set'&&r.kind==='sy'&&r.k===k+'|'+y?' on':'')+(n?'':' dim')+'" data-go="set" data-kind="sy" data-k="'+esc(k+'|'+y)+'"><span>'+(y?y+' 年':'年度未辨識')+'</span><span class="c">'+n+'</span></button>';}
+    x+='</div></details>';
   }
-  h+='<h2>類科（物理・化學・生物）</h2><details data-sk="kc"'+open('kc')+'><summary><span class="lbl">鑑識類科</span><span class="c">'+CAT_NAMES.length+'</span></summary><div class="sub">';
-  for(const n of CAT_NAMES)h+='<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
-  h+='</div></details>';
-  h+='<h2>類科（一般科目）</h2>';
-  for(const n of GEN_CATS)h+='<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
-  h+='<h2>練習與統計</h2>';
-  h+='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
-  h+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(x=>S.mine&&S.mine.has(x.id)).length)+'</span></button>';
-  h+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
-  h+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
-  if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button><button class="nav-a'+on('users')+'" data-go="users"><span>使用者管理</span><span class="c">'+((S.users||[]).filter(u=>u.banned).length?'停用 '+S.users.filter(u=>u.banned).length:'')+'</span></button><button class="nav-a'+on('review')+'" data-go="review"><span>審閱投稿</span><span class="c">'+((S.mats||[]).filter(x=>!x.reviewed).length+(S.sas||[]).filter(x=>!x.reviewed).length)+'</span></button>';
+  h+=sec('subj','科目',x,g.size);
+  h+=sec('fcat','鑑識類科（物理・化學・生物）',CAT_NAMES.map(catBtn).join(''),CAT_NAMES.length);
+  h+=sec('gcat','一般科目類科',GEN_CATS.map(catBtn).join(''),GEN_CATS.length);
+  x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
+  x+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(y=>S.mine&&S.mine.has(y.id)).length)+'</span></button>';
+  x+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
+  x+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
+  h+=sec('prac','練習與統計',x);
+  if(ME.is_admin)h+=sec('admin','管理','<button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button><button class="nav-a'+on('users')+'" data-go="users"><span>使用者管理</span><span class="c">'+((S.users||[]).filter(u=>u.banned).length?'停用 '+S.users.filter(u=>u.banned).length:'')+'</span></button><button class="nav-a'+on('review')+'" data-go="review"><span>審閱投稿</span><span class="c">'+((S.mats||[]).filter(y=>!y.reviewed).length+(S.sas||[]).filter(y=>!y.reviewed).length)+'</span></button>');
   $('#side').innerHTML=h;
 }
 $('#side').addEventListener('click',e=>{
@@ -715,7 +720,10 @@ $('#side').addEventListener('click',e=>{
   S.quiz=null;S.filt=null;if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
   render();window.scrollTo(0,0);
 });
-$('#side').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sk)S.sideOpen[d.dataset.sk]=d.open;},true);
+const saveSide=()=>{try{localStorage.setItem('sideOpen',JSON.stringify(S.sideOpen));}catch(e){}};
+try{Object.assign(S.sideOpen,JSON.parse(localStorage.getItem('sideOpen')||'{}'));}catch(e){}
+$('#side').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sk){S.sideOpen[d.dataset.sk]=d.open;saveSide();}},true);
+$('#side').addEventListener('click',e=>{const b=e.target.closest('[data-sall]');if(!b)return;const v=b.dataset.sall==='1';$('#side').querySelectorAll('details[data-sk]').forEach(d=>{d.open=v;S.sideOpen[d.dataset.sk]=v;});saveSide();});
 $('#tog').onclick=()=>$('#app').classList.toggle('collapsed');
 $('#acctBtn').onclick=e=>{e.stopPropagation();const h=$('#who').classList.toggle('hidden');$('#acctBtn').setAttribute('aria-expanded',String(!h));};
 document.addEventListener('click',e=>{if(!e.target.closest('#acct')){$('#who').classList.add('hidden');$('#acctBtn').setAttribute('aria-expanded','false');}});
