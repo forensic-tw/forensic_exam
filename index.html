@@ -33,7 +33,13 @@ aside summary .lbl{flex:1}
 aside .sub{padding-left:14px}
 .mainwrap{flex:1;min-width:0}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px}
-.top h1{font-size:1.1rem;margin:0;letter-spacing:.03em;flex:1}
+.top h1{font-size:1.1rem;margin:0;letter-spacing:.03em;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;writing-mode:horizontal-tb}
+.top .acct{position:relative;flex:0 0 auto}
+.acct-btn{white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.acct-menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;min-width:200px;z-index:30;display:flex;flex-direction:column;gap:8px;font-size:.9rem;white-space:nowrap}
+.acct-menu .lk{text-align:left}
+#tog{flex:0 0 auto;white-space:nowrap}
+@media (max-width:600px){.top{padding:8px 10px;gap:8px}.top h1{font-size:1rem}.btn.sm{padding:4px 8px}}
 .wrap{max-width:900px;margin:0 auto;padding:16px 16px 80px}
 .btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 13px;font-size:.92rem;cursor:pointer;font-family:inherit}
 .btn:hover{border-color:var(--accent)}
@@ -152,7 +158,7 @@ th{color:var(--muted);font-weight:500}
   <div class="top">
     <button class="btn sm" id="tog" aria-label="收合或展開目錄">☰ 目錄</button>
     <h1>鑑識特考題資料庫</h1>
-    <span id="who" class="note"></span>
+    <div class="acct hidden" id="acct"><button class="btn sm acct-btn" id="acctBtn" aria-expanded="false">帳號 ▾</button><div class="acct-menu hidden" id="who"></div></div>
   </div>
   <div class="wrap" id="main"></div>
 </div>
@@ -595,6 +601,8 @@ $('#side').addEventListener('click',e=>{
 });
 $('#side').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sk)S.sideOpen[d.dataset.sk]=d.open;},true);
 $('#tog').onclick=()=>$('#app').classList.toggle('collapsed');
+$('#acctBtn').onclick=e=>{e.stopPropagation();const h=$('#who').classList.toggle('hidden');$('#acctBtn').setAttribute('aria-expanded',String(!h));};
+document.addEventListener('click',e=>{if(!e.target.closest('#acct')){$('#who').classList.add('hidden');$('#acctBtn').setAttribute('aria-expanded','false');}});
 $('#scrim').onclick=()=>$('#app').classList.add('collapsed');
 if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
 
@@ -853,7 +861,7 @@ function vStats(m){
 function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList.toggle('hidden',!on);}
 function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
 function showLogin(){
-  shell(false);$('#who').textContent='';
+  shell(false);$('#who').textContent='';$('#acct').classList.add('hidden');
   $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考題資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記在你的帳號下。</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
   $('#glogin').onclick=async()=>{const {error}=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('#lerr').textContent='登入失敗：'+error.message;};
 }
@@ -877,7 +885,8 @@ async function afterLogin(user){
   if(error){$('#main').innerHTML='<div class="card login"><div class="err">讀取帳號資料失敗：'+esc(error.message)+'</div><div class="note">請確認已在 Supabase 執行 setup.sql。</div></div>';return;}
   if(!p||!p.student_id||!p.name){showProfile(p,user);return;}
   ME=p;shell(true);
-  $('#who').innerHTML=esc(p.name)+'（'+esc(p.student_id)+'）'+(p.is_admin?' <span class="tag ok">管理者</span>':'')+' <button class="lk" id="edp">修改資料</button> <button class="lk" id="out">登出</button>';
+  $('#who').innerHTML='<div><b>'+esc(p.name)+'</b></div><div class="note">學號 '+esc(p.student_id)+'</div>'+(p.is_admin?'<div><span class="tag ok">管理者</span></div>':'')+'<button class="lk" id="edp">修改資料</button><button class="lk" id="out">登出</button>';
+  $('#acct').classList.remove('hidden');$('#acctBtn').textContent=(p.name||'帳號')+' ▾';
   $('#out').onclick=async()=>{await SB.auth.signOut();location.reload();};
   $('#edp').onclick=()=>showProfile(p,user);
   $('#main').innerHTML='<div class="card note">載入題庫中…</div>';
