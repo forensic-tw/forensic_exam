@@ -188,6 +188,9 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 .sah{font-weight:700;font-size:.92rem;margin-bottom:4px}
 .revi{border-top:2px solid var(--line);padding-top:8px;margin-top:8px}
 .revi:first-child{border-top:0;margin-top:0}
+.utbl td{white-space:nowrap}
+.utbl tr.banned td{opacity:.6}
+.utbl tr.banned td:last-child,.utbl tr.banned td:nth-child(5){opacity:1}
 .statline{font-size:.84rem;color:var(--muted);margin-top:8px}
 .scrim{display:none}
 @media (max-width:860px){
@@ -356,7 +359,7 @@ async function loadAll(){
   S.subjOv={};for(const f of S.files)if(f.subject_override)S.subjOv[f.id]=f.subject_override;
   S.ma={};for(const a of ma)S.ma[a.qid]=a;
   S.postsOK=mats!==null&&sas!==null;S.mats=mats||[];S.sas=sas||[];
-  if(ME.is_admin)await loadAuthors();
+  if(ME.is_admin){await loadAuthors();await loadUsers();}
   S.myAtt=att.filter(a=>a.correct!=null).map(a=>({qid:a.qid,ok:a.correct}));
   S.prac={res:{},wrong:{}};for(const a of att)applyAttempt(a.qid,a.correct);
   await loadStats();
@@ -673,7 +676,7 @@ function renderSide(){
   h+='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
   h+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
   h+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
-  if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button><button class="nav-a'+on('review')+'" data-go="review"><span>審閱投稿</span><span class="c">'+((S.mats||[]).filter(x=>!x.reviewed).length+(S.sas||[]).filter(x=>!x.reviewed).length)+'</span></button>';
+  if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button><button class="nav-a'+on('users')+'" data-go="users"><span>使用者管理</span><span class="c">'+((S.users||[]).filter(u=>u.banned).length?'停用 '+S.users.filter(u=>u.banned).length:'')+'</span></button><button class="nav-a'+on('review')+'" data-go="review"><span>審閱投稿</span><span class="c">'+((S.mats||[]).filter(x=>!x.reviewed).length+(S.sas||[]).filter(x=>!x.reviewed).length)+'</span></button>';
   $('#side').innerHTML=h;
 }
 $('#side').addEventListener('click',e=>{
@@ -693,8 +696,8 @@ if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
 /* ===== 主畫面 ===== */
 function render(){recompute();renderSide();const m=$('#main');
   if(!S.files.length&&S.route.v!=='home')S.route={v:'home'};
-  if((S.route.v==='files'||S.route.v==='review')&&!ME.is_admin)S.route={v:'home'};
-  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine,review:vReview})[S.route.v](m);}
+  if((S.route.v==='files'||S.route.v==='review'||S.route.v==='users')&&!ME.is_admin)S.route={v:'home'};
+  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine,review:vReview,users:vUsers})[S.route.v](m);}
 
 function vHome(m){
   const g=subjGroups(),cc=catCount(),qn=S.questions.length;
@@ -1015,7 +1018,7 @@ const MAXF=20*1024*1024;
 S.authors={};S.openSA=new Set();
 async function loadAuthors(){try{const {data}=await SB.rpc('post_authors');S.authors={};for(const r of data||[])S.authors[r.kind+r.id]=r;}catch(e){}}
 async function reloadPosts(){const [a,b]=await Promise.all([sbAll('materials',MAT_COLS),sbAll('shared_answers',SA_COLS)]);S.mats=a;S.sas=b;if(ME.is_admin)await loadAuthors();}
-const fmtT=t=>{try{return new Date(t).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(e){return ''}};
+const fmtT=t=>{if(!t)return '';try{return new Date(t).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(e){return ''}};
 function postHTML(p,kind){
   const real=ME.is_admin&&S.authors[kind+p.id];
   const who=p.anonymous?'匿名':(p.author_name||'使用者');
@@ -1033,7 +1036,7 @@ function formHTML(kind,ctx,prefill){
   return '<div class="pform" data-pform="'+kind+'|'+esc(ctx)+'">'+(kind==='m'?'<input class="pin" data-f="title" placeholder="標題（必填）">':'')+
    '<textarea class="pta" data-f="body" placeholder="'+(kind==='m'?'內容說明或整理重點':'你的答案（可直接修改上面寫的內容）')+'">'+esc(prefill||'')+'</textarea>'+
    '<div class="prow"><label class="note">附件（選填，20 MB 以內）<input type="file" data-f="file"></label></div>'+
-   '<div class="prow"><span class="note">發表身分：</span><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="0" checked> 具名（'+esc(ME.name)+'）</label><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="1"> 匿名</label></div>'+
+   '<div class="prow"><span class="note">發表身分：</span><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="0" checked> 具名（'+esc(ME.student_id+' '+ME.name)+'）</label><label><input type="radio" name="an-'+kind+esc(ctx)+'" value="1"> 匿名</label></div>'+
    '<div class="err"></div><div class="pact"><button class="btn sm primary" data-psubmit="'+kind+'|'+esc(ctx)+'">'+(kind==='m'?'提交補充資料':'分享我的答案')+'</button></div></div>';
 }
 function saPanelHTML(q,prefill){
@@ -1104,6 +1107,34 @@ function vReview(m){
   $('#ronly').onchange=e=>{S.revOnly=e.target.checked;render();};
 }
 
+/* ===== 使用者管理（管理者） ===== */
+async function loadUsers(){try{S.users=await sbAll('profiles','id,email,student_id,name,is_admin,banned,created_at');}catch(e){S.users=[];}}
+function userIssues(u){const out=[];if(!/^[0-9]{6}$/.test(u.student_id||''))out.push('學號格式');if(!(u.name||'').trim())out.push('姓名空白');if(u.student_id&&S.users.filter(x=>x.student_id===u.student_id).length>1)out.push('學號重複');return out;}
+function vUsers(m){
+  const U=S.users||[],f=S.uf||(S.uf={q:'',st:''});S.usel=S.usel||new Set();
+  let list=U.filter(u=>(!f.q||[u.email,u.student_id,u.name].join(' ').toLowerCase().includes(f.q.toLowerCase()))&&(!f.st||(f.st==='ban'?u.banned:f.st==='ok'?!u.banned:userIssues(u).length))).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
+  const nb=U.filter(u=>u.banned).length,ni=U.filter(u=>userIssues(u).length).length;
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">使用者管理</h2><span class="note">共 '+U.length+' 人・停用 '+nb+' 人・資料待確認 '+ni+' 人</span></div>';
+  h+='<div class="toolbar"><input type="search" id="uq" placeholder="搜尋信箱、學號、姓名" value="'+esc(f.q)+'"><select id="ust"><option value="">全部</option><option value="ok"'+(f.st==='ok'?' selected':'')+'>使用中</option><option value="ban"'+(f.st==='ban'?' selected':'')+'>已停用</option><option value="issue"'+(f.st==='issue'?' selected':'')+'>資料待確認</option></select><span class="sp"></span><span class="note">已選 '+[...S.usel].filter(id=>U.some(u=>u.id===id)).length+' 人</span><button class="btn sm" id="ubanSel">停用選取</button><button class="btn sm" id="uokSel">恢復選取</button></div>';
+  h+='<div class="card" style="overflow-x:auto"><table class="utbl"><tr><th><input type="checkbox" id="uall"></th><th>學號</th><th>姓名</th><th>信箱</th><th>身分／狀態</th><th>註冊時間</th><th></th></tr>'+
+    list.map(u=>{const is=userIssues(u),me=u.id===ME.id;return '<tr class="'+(u.banned?'banned':'')+'" data-uid="'+u.id+'"><td>'+(me?'':'<input type="checkbox" class="usel"'+(S.usel.has(u.id)?' checked':'')+'>')+'</td><td>'+esc(u.student_id||'')+'</td><td>'+esc(u.name||'')+'</td><td>'+esc(u.email||'')+'</td><td>'+(u.is_admin?'<span class="tag ok">管理者</span>':'')+(u.banned?'<span class="tag bad">已停用</span>':'<span class="tag">使用中</span>')+is.map(x=>'<span class="tag warn">'+x+'</span>').join('')+'</td><td class="note">'+fmtT(u.created_at)+'</td><td>'+(me?'<span class="note">（你）</span>':'<button class="lk" data-uedit>修正資料</button> <button class="lk" data-uban>'+(u.banned?'恢復使用':'停用')+'</button>')+'</td></tr>'+
+      (me?'':'<tr class="uedit hidden" data-uid2="'+u.id+'"><td></td><td colspan="6"><input class="pin" data-f="sid" value="'+esc(u.student_id||'')+'" maxlength="6" inputmode="numeric" style="width:9em"> <input class="pin" data-f="nm" value="'+esc(u.name||'')+'" style="width:12em"> <button class="btn sm primary" data-usave>儲存</button> <span class="err"></span></td></tr>');}).join('')+'</table>'+(list.length?'':'<div class="note">沒有符合的使用者。</div>')+'</div>';
+  h+='<div class="note">新註冊的使用者預設可以使用；停用後對方登入只會看到「帳號已停用」，也讀不到任何題目與資料。管理者不能停用自己；新增或移除管理者仍需在 Supabase 以 SQL 設定。</div>';
+  m.innerHTML=h;
+  const upd=()=>{f.q=$('#uq').value.trim();f.st=$('#ust').value;render();};
+  $('#uq').onchange=upd;$('#uq').onkeydown=e=>{if(e.key==='Enter')upd();};$('#ust').onchange=upd;
+  $('#uall').onchange=e=>{m.querySelectorAll('.usel').forEach(c=>{c.checked=e.target.checked;const id=c.closest('tr').dataset.uid;e.target.checked?S.usel.add(id):S.usel.delete(id);});render();};
+  m.querySelectorAll('.usel').forEach(c=>c.onchange=()=>{const id=c.closest('tr').dataset.uid;c.checked?S.usel.add(id):S.usel.delete(id);render();});
+  const setBan=async(ids,val)=>{ids=ids.filter(id=>id!==ME.id);if(!ids.length){toast('請先勾選使用者');return;}const {data,error}=await SB.rpc('admin_set_banned',{ids,val});if(error){toast('操作失敗：'+error.message);return;}await loadUsers();S.usel.clear();toast((val?'已停用 ':'已恢復 ')+(data??ids.length)+' 人');render();};
+  $('#ubanSel').onclick=()=>setBan([...S.usel],true);$('#uokSel').onclick=()=>setBan([...S.usel],false);
+  m.querySelectorAll('[data-uban]').forEach(b=>b.onclick=()=>{const id=b.closest('tr').dataset.uid;const u=U.find(x=>x.id===id);setBan([id],!u.banned);});
+  m.querySelectorAll('[data-uedit]').forEach(b=>b.onclick=()=>{const id=b.closest('tr').dataset.uid;m.querySelector('[data-uid2="'+id+'"]').classList.toggle('hidden');});
+  m.querySelectorAll('[data-usave]').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr'),id=tr.dataset.uid2,sid=tr.querySelector('[data-f=sid]').value.trim(),nm=tr.querySelector('[data-f=nm]').value.trim(),err=tr.querySelector('.err');
+    if(!/^[0-9]{6}$/.test(sid)){err.textContent='學號必須是 6 位數字';return;}if(!nm){err.textContent='姓名不能空白';return;}
+    const {error}=await SB.rpc('admin_update_profile',{uid:id,sid,nm});if(error){err.textContent='儲存失敗：'+error.message;return;}
+    await loadUsers();await reloadPosts();toast('已更新使用者資料');render();});
+}
+
 /* ===== 登入 ===== */
 function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList.toggle('hidden',!on);}
 function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
@@ -1114,12 +1145,13 @@ function showLogin(){
 }
 function showProfile(p,user){
   shell(false);
-  $('#main').innerHTML='<div class="card login"><h2 class="pg">填寫基本資料</h2><p class="note">'+esc(user.email||'')+'</p><label>學號<input id="sid" value="'+esc(p&&p.student_id||'')+'" autocomplete="off"></label><label>姓名<input id="snm" value="'+esc(p&&p.name||'')+'" autocomplete="name"></label><div class="err" id="perr"></div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="psave">儲存並進入題庫</button><button class="btn" id="pout">登出</button></div></div>';
-  const clr=()=>{$('#perr').textContent='';};$('#sid').oninput=clr;$('#snm').oninput=clr;
+  $('#main').innerHTML='<div class="card login"><h2 class="pg">填寫基本資料</h2><p class="note">'+esc(user.email||'')+'</p><label>學號（6 位數字）<input id="sid" value="'+esc(p&&p.student_id||'')+'" autocomplete="off" inputmode="numeric" maxlength="6" pattern="[0-9]{6}"></label><label>姓名<input id="snm" value="'+esc(p&&p.name||'')+'" autocomplete="name"></label><div class="err" id="perr"></div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="psave">儲存並進入題庫</button><button class="btn" id="pout">登出</button></div></div>';
+  const clr=()=>{$('#perr').textContent='';};$('#sid').oninput=()=>{const i=$('#sid');i.value=i.value.replace(/[^0-9]/g,'').slice(0,6);clr();};$('#snm').oninput=clr;
   $('#pout').onclick=async()=>{await SB.auth.signOut();showLogin();};
   $('#psave').onclick=async()=>{
     const sid=$('#sid').value.trim(),nm=$('#snm').value.trim();
     if(!sid){$('#perr').textContent='請輸入學號';return;}
+    if(!/^[0-9]{6}$/.test(sid)){$('#perr').textContent='學號必須是 6 位數字';return;}
     if(!nm){$('#perr').textContent='請輸入姓名';return;}
     $('#psave').disabled=true;
     const r=p?await SB.from('profiles').update({student_id:sid,name:nm,email:user.email}).eq('id',user.id):await SB.from('profiles').insert({id:user.id,email:user.email,student_id:sid,name:nm});
@@ -1128,8 +1160,9 @@ function showProfile(p,user){
   };
 }
 async function afterLogin(user){
-  const {data:p,error}=await SB.from('profiles').select('id,email,student_id,name,is_admin').eq('id',user.id).maybeSingle();
+  const {data:p,error}=await SB.from('profiles').select('id,email,student_id,name,is_admin,banned').eq('id',user.id).maybeSingle();
   if(error){$('#main').innerHTML='<div class="card login"><div class="err">讀取帳號資料失敗：'+esc(error.message)+'</div><div class="note">請確認已在 Supabase 執行 setup.sql。</div></div>';return;}
+  if(p&&p.banned){shell(false);$('#acct').classList.add('hidden');$('#main').innerHTML='<div class="card login"><h2 class="pg">帳號已停用</h2><p class="note">'+esc(user.email||'')+' 已被管理者停用，暫時無法使用題庫。如有疑問請聯絡管理者。</p><button class="btn" id="bout">登出</button></div>';$('#bout').onclick=async()=>{await SB.auth.signOut();location.reload();};return;}
   if(!p||!p.student_id||!p.name){showProfile(p,user);return;}
   ME=p;shell(true);
   $('#who').innerHTML='<div><b>'+esc(p.name)+'</b></div><div class="note">學號 '+esc(p.student_id)+'</div>'+(p.is_admin?'<div><span class="tag ok">管理者</span></div>':'')+'<button class="lk" id="edp">修改資料</button><button class="lk" id="out">登出</button>';
