@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鑑識特考題資料庫</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e3dfd6;--side:#efece5;
+--accent:#2f5d8a;--accent-soft:#e6eef7;--ok:#1f7a4a;--ok-soft:#e3f3ea;--bad:#b3261e;--bad-soft:#fbe7e5;
+--warn:#8a6a12;--warn-soft:#fbf3dc;--multi:#6a3d9a;--multi-soft:#f0e9f8;--shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#1f2125;--ink:#e7e7e9;--muted:#9a9ea6;--line:#33363c;--side:#1b1c20;
+--accent:#8fb8e0;--accent-soft:#22303d;--ok:#5fcf93;--ok-soft:#173225;--bad:#ff8a80;--bad-soft:#3b1f1d;--warn:#e8c66a;--warn-soft:#332b14;--multi:#c9a9ec;--multi-soft:#2c2338;--shadow:0 1px 2px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.65;-webkit-text-size-adjust:100%}
+.app{display:flex;min-height:100vh}
+aside{width:280px;flex:0 0 280px;background:var(--side);border-right:1px solid var(--line);height:100vh;position:sticky;top:0;overflow-y:auto;padding:14px 10px 40px;transition:margin-left .2s}
+.app.collapsed aside{margin-left:-280px}
+aside h2{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.06em;margin:16px 8px 6px}
+.nav-a{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;text-align:left;background:none;border:0;font:inherit;color:var(--ink);padding:5px 8px;border-radius:8px;cursor:pointer;font-size:.92rem}
+.nav-a:hover{background:var(--accent-soft)}
+.nav-a.on{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.nav-a.on{color:#111}}
+.nav-a .c{font-size:.75rem;color:var(--muted);flex:0 0 auto}
+.nav-a.on .c{color:inherit;opacity:.85}
+.nav-a.dim{opacity:.5}
+aside details{margin:0}
+aside summary{list-style:none;cursor:pointer;padding:5px 8px;border-radius:8px;font-size:.92rem;display:flex;justify-content:space-between;align-items:center}
+aside summary::-webkit-details-marker{display:none}
+aside summary::before{content:"▸";color:var(--muted);margin-right:6px;font-size:.75rem;transition:transform .15s;display:inline-block}
+aside details[open]>summary::before{transform:rotate(90deg)}
+aside summary:hover{background:var(--accent-soft)}
+aside summary .lbl{flex:1}
+aside .sub{padding-left:14px}
+.mainwrap{flex:1;min-width:0}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px}
+.top h1{font-size:1.1rem;margin:0;letter-spacing:.03em;flex:1}
+.wrap{max-width:900px;margin:0 auto;padding:16px 16px 80px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 13px;font-size:.92rem;cursor:pointer;font-family:inherit}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#111}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:.84rem}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);margin-bottom:12px}
+.drop{border:1.5px dashed var(--line);border-radius:14px;background:var(--card);padding:18px;text-align:center;margin-bottom:12px}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.note{font-size:.84rem;color:var(--muted)}
+.prog{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
+.prog>i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.stats{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.9rem;color:var(--muted)}
+.stats b{color:var(--ink)}
+h2.pg{font-size:1.15rem;margin:4px 0 12px}
+ul.rows{list-style:none;margin:0;padding:0}
+ul.rows>li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+ul.rows>li:last-child{border-bottom:0}
+ul.rows .nm{flex:1;min-width:180px}
+ul.rows .nm a,.lk{color:var(--accent);cursor:pointer;text-decoration:none;background:none;border:0;font:inherit;padding:0}
+ul.rows .meta{font-size:.82rem;color:var(--muted)}
+.yr{font-weight:700;margin:16px 0 4px}
+.tag{display:inline-block;font-size:.74rem;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;margin:1px 4px 1px 0}
+.tag.type{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.multi{background:var(--multi-soft);color:var(--multi)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar .sp{flex:1}
+input[type=search],select{font:inherit;font-size:.9rem;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=search]{min-width:200px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--muted);font:inherit;font-size:.88rem;padding:5px 12px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.seg button.on{color:#111}}
+/* 條列 */
+ol.qlist{margin:0;padding:0;list-style:none}
+ol.qlist>li{padding:14px 0;border-bottom:1px solid var(--line)}
+ol.qlist>li:last-child{border-bottom:0}
+.qh{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.8rem;color:var(--muted);margin-bottom:6px}
+.qh b{color:var(--ink);font-size:.9rem;margin-right:6px}
+.qs{white-space:pre-wrap;font-size:1rem}
+ul.optl{margin:6px 0 0;padding-left:0;list-style:none}
+ul.optl li{padding:2px 0 2px 2.2em;text-indent:-2.2em}
+ul.optl li .k{display:inline-block;width:2.2em;text-indent:0;font-weight:700;color:var(--muted)}
+ul.optl.show li.ans{color:var(--ok);font-weight:600}
+ul.optl.show li.ans .k{color:var(--ok)}
+.qfoot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:6px;font-size:.82rem}
+.kw{color:var(--muted)}
+/* 刷題 */
+.bar{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:.9rem;color:var(--muted);margin-bottom:12px}
+.bar b{color:var(--ink)}
+.bar .prog{flex:1 1 100%;margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.stem{font-size:1.08rem;font-weight:600;margin:4px 0 14px;white-space:pre-wrap}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--card);display:flex;gap:10px;align-items:flex-start;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--accent)}
+.opt .k{flex:0 0 28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.9rem}
+.opt .t{flex:1;padding-top:1px;white-space:pre-wrap}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt.sel .k{background:var(--accent);border-color:var(--accent);color:#fff}
+.opt.locked{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--ok-soft)}
+.opt.right .k{background:var(--ok);border-color:var(--ok);color:#fff}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt.wrong .k{background:var(--bad);border-color:var(--bad);color:#fff}
+.verdict{margin:14px 0 4px;font-weight:700;font-size:1.05rem}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}.verdict.na{color:var(--warn)}
+.actions{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink)}
+.big{font-size:2.2rem;font-weight:800;color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chip{font:inherit;font-size:.78rem;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:2px 9px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.chip.on{color:#111}}
+.ed{margin-top:8px;padding:10px;border-radius:10px;background:var(--bg)}
+.err{color:var(--bad);font-size:.82rem;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:10px;font-size:.9rem;z-index:40;max-width:90vw}
+.login{max-width:440px;margin:60px auto;text-align:center}
+.login input{font:inherit;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin-top:6px}
+.login label{display:block;text-align:left;margin-top:12px;font-size:.9rem;color:var(--muted)}
+.gbtn{display:inline-flex;align-items:center;gap:8px;font-size:1rem;padding:10px 18px}
+.ma{margin-top:14px;border-left:3px solid var(--ok);background:var(--ok-soft);border-radius:8px;padding:10px 12px}
+.ma h4{margin:0 0 6px;font-size:.92rem;color:var(--ok)}
+.ma .tx{white-space:pre-wrap;font-size:.95rem}
+.ma .src{margin-top:8px;font-size:.8rem;color:var(--muted)}
+.ma.part{border-left-color:var(--warn);background:var(--warn-soft)}.ma.part h4{color:var(--warn)}
+.ma.none{border-left-color:var(--line);background:var(--bg)}.ma.none h4{color:var(--muted)}
+.statline{font-size:.84rem;color:var(--muted);margin-top:8px}
+.scrim{display:none}
+@media (max-width:860px){
+  aside{position:fixed;left:0;top:0;z-index:20;box-shadow:var(--shadow)}
+  .app:not(.collapsed) .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<aside id="side"></aside>
+<div class="scrim" id="scrim"></div>
+<div class="mainwrap">
+  <div class="top">
+    <button class="btn sm" id="tog" aria-label="收合或展開目錄">☰ 目錄</button>
+    <h1>鑑識特考題資料庫</h1>
+    <span id="who" class="note"></span>
+  </div>
+  <div class="wrap" id="main"></div>
+</div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<input type="file" id="file" accept=".zip,application/zip,.json,application/json" multiple class="hidden">
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+'use strict';
+/* ===== 鑑識類科與關鍵字：strong 權重 2（直接關鍵字），weak 權重 1（關聯關鍵字）===== */
+const CATS=[
+ ['工具',{s:['工具痕跡','工具痕','工具印痕','工具壓痕','工具擦痕','撬痕','撬壓痕','撬開痕','剪切痕','剪斷痕','鋸痕','切割痕','鉗痕','螺絲起子痕','破壞工具','工具類痕跡'],w:[]}],
+ ['文書',{s:['文書鑑定','文書','筆跡','簽名','字跡','偽造文書','變造','印文','印章','印鑑','墨水','墨跡','打字機','影印機','印表機','紙張','偽鈔','鈔券','鈔票','防偽','靜電壓痕','ESDA','臨摹','摹寫','描摹'],w:['文件','筆壓','運筆','書寫','證件','護照','浮水印','安全線','光學可變']}],
+ ['統計',{s:['統計','概似比','似然比','likelihood ratio','貝氏','Bayes','事前機率','事後機率','信賴區間','假設檢定','標準差','變異數','迴歸','顯著水準','常態分布','常態分配','卡方','t檢定','偽陽性率','偽陰性率','錯誤率','敏感度','特異度'],w:['機率','平均值','樣本數','隨機配對','誤差','偽陽性','偽陰性']}],
+ ['槍彈',{s:['槍彈','槍枝','槍械','彈頭','彈殼','來復線','膛線','射擊殘跡','GSR','火藥殘跡','撞針','底火','射擊距離','口徑','子彈','霰彈','改造槍','槍管','彈道','IBIS','拋殼','退殼','槍擊','底火殘跡'],w:['鉛','銻','鋇','射入口','射出口','火藥']}],
+ ['語音',{s:['聲紋','語音','聲譜','聲音鑑定','共振峰','基頻','說話者','錄音','音框','聲學','窄頻','寬頻聲譜'],w:['頻譜','頻率','聽覺','傅立葉']}],
+ ['影像',{s:['影像鑑定','影像處理','影像強化','影像還原','數位影像','監視器','監視錄影','錄影','像素','人臉辨識','車牌辨識','影像偽造','PRNU','EXIF','影像壓縮','JPEG','內插','去模糊','點擴散函數','影片'],w:['解析度','灰階','對比','亮度','濾波','頻率域','影像']}],
+ ['數位鑑識',{s:['數位鑑識','數位證據','數位證物','電腦鑑識','手機鑑識','行動裝置','硬碟','映像檔','雜湊','hash','MD5','SHA','防寫','揮發性','記憶體','網路鑑識','IP位址','惡意程式','檔案系統','刪除檔案','雲端','區塊鏈','虛擬貨幣','封包','電子郵件','檔案雕刻','資料還原'],w:['電腦','網路','軟體','加密','日誌','伺服器','手機']}],
+ ['顯微鏡',{s:['顯微鏡','偏光顯微','比對顯微鏡','立體顯微鏡','相位差','螢光顯微','掃描式電子顯微鏡','SEM','穿透式電子顯微鏡','TEM','數值孔徑','物鏡','目鏡','雙折射','解析力','景深'],w:['放大倍率','偏光','微物','放大']}],
+ ['土壤',{s:['土壤','泥土','密度梯度','粒徑','孟塞爾','Munsell','腐植質','沉積物','黏土','土色'],w:['礦物','花粉','砂','岩石']}],
+ ['火調',{s:['火災','火場','縱火','放火','起火點','起火原因','助燃劑','延燒','碳化','閃燃','爆燃','引火點','燃點','易燃液體','火災調查','燃燒殘跡','自燃','熔痕','短路','V型燒痕'],w:['燃燒','汽油','煤油','溫度','火焰']}],
+ ['油漆',{s:['油漆','塗料','漆片','漆層','車漆','底漆','面漆','透明漆','金屬漆','塗層'],w:['顏料','樹脂','黏合劑','車禍','交通事故','擦撞']}],
+ ['玻璃',{s:['玻璃','折射率','浸油法','貝克線','Becke','放射狀裂痕','同心圓裂痕','強化玻璃','鋼化玻璃','3R'],w:['碎片','破裂','裂痕','密度']}],
+ ['酒精',{s:['酒駕','酒測','呼氣酒精','吐氣酒精','血液酒精','血中酒精','酒精濃度','BAC','Widmark','酒後駕車','酒精代謝','乙醇'],w:['酒精','飲酒','醉態']}],
+ ['儀器分析',{s:['層析','氣相層析','液相層析','HPLC','GC/MS','GC-MS','LC-MS','質譜','紅外線光譜','FTIR','拉曼','原子吸收','ICP','X射線螢光','XRF','X射線繞射','XRD','紫外光可見光','UV-Vis','薄層層析','TLC','毛細管電泳','滯留時間','偵測器','檢量線','核磁共振','NMR','分光光度','光譜儀','EDS','EDX'],w:['光譜','定量','定性','電泳','波長','吸收']}],
+ ['磨除字跡',{s:['磨除','塗改','消退','刮除','擦除','塗銷','塗抹字跡','原字跡','被塗蓋','序號重現','號碼重現','車身號碼','引擎號碼','鋼印','打刻','蝕刻','磁粉法'],w:['紅外線檢視','紅外光','修改','序號','號碼']}],
+ ['爆裂物',{s:['爆裂物','爆炸','炸藥','炸彈','雷管','引信','黑火藥','TNT','RDX','PETN','HMX','硝化甘油','硝酸銨','ANFO','爆炸殘跡','爆速','高爆','低爆','起爆','汽油彈','土製炸彈'],w:['爆','硝酸','氯酸']}],
+ ['藥毒物',{s:['毒品','毒物','藥物','安非他命','甲基安非他命','海洛因','嗎啡','大麻','古柯鹼','愷他命','K他命','搖頭丸','MDMA','鴉片','鎮靜劑','安眠藥','一氧化碳','氰化物','農藥','巴拉刈','有機磷','砷','尿液檢驗','新興影響精神物質','管制藥品','代謝物','中毒','呈色試驗','Marquis','免疫分析'],w:['毒性','篩檢','確認檢驗','尿液','血液濃度','重金屬']}],
+ ['纖維',{s:['纖維','天然纖維','合成纖維','尼龍','聚酯','嫘縈','壓克力纖維','羊毛','織物','布料','紡織','燃燒試驗'],w:['棉','衣物','衣服','毛髮']}],
+ ['生物跡證',{s:['生物跡證','血跡','精液','精斑','唾液','毛髮','毛囊','體液','前置試驗','潛血','魯米諾','luminol','酚酞','Kastle-Meyer','聯苯胺','酸性磷酸酶','PSA','p30','精子','澱粉酶','血型','ABO','人血','種屬','沉降反應'],w:['血液','尿液','檢體','生物','抗原','抗體']}],
+ ['法醫學',{s:['法醫','屍體','解剖','死因','死亡時間','屍斑','屍僵','屍冷','腐敗','溺死','窒息','縊死','勒死','扼死','銳器傷','鈍器傷','槍傷','生活反應','法醫昆蟲','白骨','骨骼','齒科','驗屍','相驗','死亡方式','燒死','電擊死','創傷'],w:['死亡','牙齒','他殺','自殺','傷口','矽藻','射入口']}],
+ ['DNA',{s:['DNA','去氧核醣核酸','STR','短片段重複','PCR','聚合酶連鎖反應','粒線體','mtDNA','Y染色體','Y-STR','親子鑑定','親緣','基因型','對偶基因','基因座','CODIS','混合檢體','定序','SNP','擴增','引子','Chelex','親子指數','排除率','次世代定序','NGS'],w:['基因','萃取','降解','染色體','遺傳']}],
+ ['血跡型態',{s:['血跡型態','噴濺血跡','血跡噴濺','飛濺血跡','滴落血跡','拋甩','撞擊型血跡','轉移血跡','擦拭血跡','衛星血滴','撞擊角','匯聚點','起源點','血滴','拖曳血跡','血池','空隙型'],w:['噴濺','長寬比','飛濺','滴落']}],
+ ['指紋',{s:['指紋','指掌紋','掌紋','潛伏指紋','潛在指紋','紋線','特徵點','細節點','弓形紋','箕形紋','斗形紋','AFIS','寧海德林','ninhydrin','茚二酮','DFO','氰丙烯酸酯','強力膠','碘燻','硝酸銀','小顆粒試劑','SPR','真空金屬沉積','ACE-V','指紋卡'],w:['粉末法','三角','中心點','顯現']}],
+ ['現場處理',{s:['犯罪現場','現場勘察','現場處理','現場重建','現場封鎖','封鎖線','採證','證物包裝','監管鏈','證物鏈','chain of custody','螺旋法','帶狀法','格狀法','扇形法','區域搜索','現場紀錄','現場測繪','現場素描','初步勘察','跡證保全','勘察','搜索方法'],w:['證物','現場','包裝','標示','污染','跡證']}],
+ ['實驗室認證',{s:['認證','ISO 17025','ISO/IEC 17025','17025','15189','TAF','品質管理','品質系統','能力試驗','實驗室間比對','方法確認','確效','內部稽核','管理審查','矯正措施','量測不確定度','不確定度','追溯性','標準作業程序','SOP','品保','品管','盲測','認可實驗室'],w:['校正','品質','稽核','實驗室','標準品']}],
+ ['攝影學',{s:['攝影','照相','相機','鏡頭','光圈','快門','感光度','曝光','焦距','近距攝影','翻拍','閃光燈','打光','斜光','紫外線攝影','紅外線攝影','濾鏡','白平衡','全景','特寫','比例尺'],w:['拍攝','照片','光源','景深']}]
+];
+
+const STRICT=new Set(['工具']); /* 必須在題幹出現直接關鍵字才歸入 */
+const CAT_NAMES=CATS.map(c=>c[0]);
+/* 一般科目：依科目直接歸類 */
+const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查'];
+const ALL_CATS=CAT_NAMES.concat(GEN_CATS);
+/* ===== 科目 ===== */
+const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']]];
+const SUBJ_NAMES=SUBJECTS.map(x=>x[0]),UNSUB='未歸類科目';
+const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物']);
+const SUBJ_RENAME={'犯偵':'犯罪偵查'};
+function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'');for(const [n,al] of SUBJECTS)if(al.some(a=>c.includes(a)))return n;}return null;}
+function subjOf(f){if(!f)return UNSUB;const ov=S.subjOv[f.id];if(ov)return SUBJ_RENAME[ov]||ov;const m=f.meta||{};const hl=(f.head||'').split('\n');const sl=hl.flatMap((l,i)=>/科\s*目/.test(l)?[l,hl[i+1]||'']:[]).join(' ');return canonSubject(m.subject,sl,f.head,baseName(f.name))||UNSUB;}
+
+function mkRe(k){const e=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return /^[A-Za-z0-9 .\/\-]+$/.test(k)?new RegExp('(?<![A-Za-z0-9])'+e+'(?![A-Za-z])','i'):new RegExp(e);}
+const KW=CATS.map(([n,o])=>({n,s:o.s.map(k=>[k,mkRe(k)]),w:o.w.map(k=>[k,mkRe(k)])}));
+function splitOpts(text){
+  const i=text.search(/[(（][A-DＡ-Ｄ][)）]/);
+  if(i<0)return {stem:text,opts:[]};
+  const stem=text.slice(0,i).trim(),rest=text.slice(i);
+  const parts=rest.split(/[(（]([A-DＡ-Ｄ])[)）]/);const opts=[];
+  for(let k=1;k<parts.length;k+=2)opts.push({k:String.fromCharCode(parts[k].charCodeAt(0)>0xFF?parts[k].charCodeAt(0)-0xFEE0:parts[k].charCodeAt(0)),t:parts[k+1].replace(/\s*\n\s*/g,' ').trim()});
+  return {stem,opts};
+}
+function classify(text,type){
+  const {stem,opts}=type==='申論'?{stem:text,opts:[]}:splitOpts(text);const ot=opts.map(o=>o.t).join(' ');
+  const res=[];
+  for(const c of KW){
+    const s=c.s.filter(([,r])=>r.test(stem)).map(x=>x[0]);
+    const w=c.w.filter(([,r])=>r.test(stem)).map(x=>x[0]);
+    const o=ot&&!STRICT.has(c.n)?c.s.concat(c.w).filter(([k,r])=>r.test(ot)&&!s.includes(k)&&!w.includes(k)).map(x=>x[0]):[];
+    w.push(...o.map(k=>k+'（選項）'));
+    const score=s.length*2+w.length;
+    if(score)res.push({cat:c.n,score,s,w});
+  }
+  res.sort((a,b)=>b.score-a.score);
+  const direct=res.filter(r=>r.s.length>0);
+  if(direct.length){const top=direct[0].score;return {mode:'direct',cats:direct.filter(r=>r===direct[0]||r.score>=4||r.s.length>=2||r.score>=top*0.5).map(r=>r.cat),hits:res};}
+  const rel=res.filter(r=>!STRICT.has(r.cat));
+  if(rel.length){const top=rel[0].score;const keep=rel.filter(r=>r.score>=Math.max(1,top-1)).slice(0,3);if(top>=2||keep.length===1)return {mode:'related',cats:keep.map(r=>r.cat),hits:res};}
+  return {mode:'none',cats:[],hits:res};
+}
+function genCat(q){
+  if(q.subject==='國文')return ['國文'];
+  if(q.subject==='警察情境')return ['情境'];
+  if(q.subject==='犯罪偵查')return ['犯罪偵查'];
+  if(q.subject==='英文&憲法'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
+  return null;
+}
+
+/* ===== 狀態與工具 ===== */
+const S={ma:{},files:[],questions:[],overrides:{},subjOv:{},stats:{},prac:{res:{},wrong:{}},route:{v:'home'},sideOpen:{}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 清除 PDF 字型私有區的怪符號（如 ）與零寬字元 */
+const clean=s=>String(s??'').replace(/[\uE000-\uF8FF\uFFFD\u200B-\u200F\u2028\u2029\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[ \t\u3000]{2,}/g,' ').replace(/^[ \t\u3000]+|[ \t\u3000]+$/gm,'');
+/* PDF 以私有區字元（PUA）繪製選項代號 (A)(B)(C)(D)：找出連續碼位的 PUA 字元依序還原為 A、B、C、D，其餘 PUA 符號刪除 */
+const PUA=/[\uE000-\uF8FF]/g;
+function puaMap(text){
+  const cnt=new Map();for(const ch of String(text).match(PUA)||[])cnt.set(ch,(cnt.get(ch)||0)+1);
+  if(!cnt.size)return null;
+  const codes=[...cnt.keys()].map(c=>c.charCodeAt(0)).sort((a,b)=>a-b);
+  let best=[],run=[codes[0]];
+  for(let i=1;i<codes.length;i++){if(codes[i]===codes[i-1]+1)run.push(codes[i]);else{if(run.length>best.length)best=run;run=[codes[i]];}}
+  if(run.length>best.length)best=run;
+  const m=new Map();
+  if(best.length>=2&&best.length<=6)best.forEach((c,i)=>m.set(String.fromCharCode(c),'ABCDEF'[i]));
+  else if(cnt.size>=3&&cnt.size<=5){let i=0;for(const ch of String(text).match(PUA))if(!m.has(ch))m.set(ch,'ABCDE'[i++]);}
+  return m;
+}
+function fixMarkers(text,map){
+  text=String(text??'');const m=map||puaMap(text);if(!m)return text;
+  return text.replace(PUA,ch=>m.has(ch)?'('+m.get(ch)+')':'');
+}
+const qtext=q=>clean(fixMarkers(q.text));
+/* 申論題：小題代號統一為 (一)、(二)… */
+const CNSUB='一二三四五六七八九十';
+function essayText(q){return qtext(q).replace(/[(（]([A-JＡ-Ｊ])[)）]/g,(m,k)=>{const i=(k.charCodeAt(0)>0xFF?k.charCodeAt(0)-0xFEE0:k.charCodeAt(0))-65;return '('+CNSUB[i]+')';}).replace(/（([一二三四五六七八九十])）/g,'($1)');}
+const qparts=q=>q.type==='申論'?{stem:essayText(q),opts:[]}:splitOpts(qtext(q));
+function hash(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
+const baseName=n=>n.replace(/^.*\//,'');
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* ===== Supabase 連線 ===== */
+const CFG=Object.assign({},window.APP_CONFIG||{});
+if(CFG.url)CFG.url=String(CFG.url).trim().replace(/\/(rest|auth|storage)\/v1.*$/,'').replace(/\/+$/,'');
+if(CFG.anonKey)CFG.anonKey=String(CFG.anonKey).trim();
+let SB=null,ME=null;
+function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.add('hidden'),ms||3500);}
+async function sbAll(table,cols,mod){let out=[],from=0;for(;;){let q=SB.from(table).select(cols);if(mod)q=mod(q);q=q.range(from,from+999);const {data,error}=await q;if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000;}return out;}
+async function loadAll(){
+  const [files,qs,ov,ma,att]=await Promise.all([
+    sbAll('files','id,name,size,ext,storage_path,meta,head,err,n_questions,subject_override'),
+    sbAll('questions','qid,fid,year,no,type,section,text'),
+    sbAll('overrides','qid,cats'),
+    sbAll('model_answers','qid,answer,sources,coverage,explain').catch(()=>[]),
+    sbAll('attempts','qid,correct,created_at',q=>q.eq('user_id',ME.id).order('created_at',{ascending:true}))]);
+  S.files=files.map(f=>Object.assign(f,{meta:f.meta||{},qids:[]}));
+  const fm=new Map(S.files.map(f=>[f.id,f]));
+  S.questions=qs;for(const q of qs){const f=fm.get(q.fid);if(f)f.qids.push(q.qid);}
+  S.overrides={};for(const o of ov)S.overrides[o.qid]=(o.cats||[]).filter(c=>c!=='特論');
+  S.subjOv={};for(const f of S.files)if(f.subject_override)S.subjOv[f.id]=f.subject_override;
+  S.ma={};for(const a of ma)S.ma[a.qid]=a;
+  S.prac={res:{},wrong:{}};for(const a of att)applyAttempt(a.qid,a.correct);
+  await loadStats();
+}
+function applyAttempt(qid,ok){if(ok==null)return;S.prac.res[qid]=ok?'ok':'bad';if(ok)delete S.prac.wrong[qid];else S.prac.wrong[qid]=1;}
+async function loadStats(){S.stats={};try{const {data,error}=await SB.rpc('question_stats');if(error)throw error;for(const r of data||[])S.stats[r.qid]={n:+r.n,wrong:+r.wrong,users:+r.users};}catch(e){}}
+async function recordAttempt(qid,choice,ok,self){
+  const first=!(qid in S.prac.res);applyAttempt(qid,ok);
+  const st=S.stats[qid]||(S.stats[qid]={n:0,wrong:0,users:0});st.n++;if(!ok)st.wrong++;if(first&&ok!=null)st.users++;
+  const {error}=await SB.from('attempts').insert({qid,choice:choice||null,correct:ok,self_grade:!!self});
+  if(error)toast('作答紀錄上傳失敗：'+error.message);
+}
+async function saveOverride(qid,cats){
+  if(!ME.is_admin)return;
+  const {error}=cats===null?await SB.from('overrides').delete().eq('qid',qid):await SB.from('overrides').upsert({qid,cats,updated_at:new Date().toISOString()});
+  if(error){toast('儲存失敗：'+error.message);return;}
+  if(cats===null)delete S.overrides[qid];else S.overrides[qid]=cats;toast('已儲存');
+}
+async function saveSubjOv(fid,name){
+  if(!ME.is_admin)return;
+  const {error}=await SB.from('files').update({subject_override:name}).eq('id',fid);
+  if(error){toast('儲存失敗：'+error.message);return;}
+  if(name===null)delete S.subjOv[fid];else S.subjOv[fid]=name;
+}
+async function deleteFile(f){
+  if(f.storage_path)await SB.storage.from('exams').remove([f.storage_path]);
+  const {error}=await SB.from('files').delete().eq('id',f.id);
+  if(error){toast('刪除失敗：'+error.message);return false;}
+  S.files=S.files.filter(x=>x.id!==f.id);S.questions=S.questions.filter(q=>q.fid!==f.id);return true;
+}
+async function uploadRec(rec){
+  const path=rec.id+'.'+(rec.ext||'bin');
+  const up=await SB.storage.from('exams').upload(path,rec.blob,{upsert:true,contentType:rec.ext==='pdf'?'application/pdf':'application/octet-stream'});
+  if(up.error)throw new Error('上傳檔案失敗：'+up.error.message);
+  const row={id:rec.id,name:rec.name,size:rec.size,ext:rec.ext,storage_path:path,meta:rec.meta||{},head:rec.head||'',err:rec.err,n_questions:rec.qids.length};
+  let r=await SB.from('files').upsert(row);if(r.error)throw new Error('寫入考卷資料失敗：'+r.error.message);
+  const qs=S.questions.filter(q=>q.fid===rec.id).map(q=>({qid:q.qid,fid:q.fid,year:q.year,no:q.no,type:q.type,section:q.section,text:q.text}));
+  for(let i=0;i<qs.length;i+=500){r=await SB.from('questions').upsert(qs.slice(i,i+500));if(r.error)throw new Error('寫入題目失敗：'+r.error.message);}
+  rec.storage_path=path;delete rec.blob;
+}
+/* ===== 依筆記整理的參考答案 ===== */
+const COV={full:['依筆記整理',''],partial:['部分內容筆記未涵蓋','part'],none:['筆記未涵蓋',' none']};
+function maHTML(q,open){
+  const a=S.ma[q.qid];if(!a)return '';
+  const cv=COV[a.coverage]||COV.full;
+  const body=(q.type==='申論'?a.answer:(a.explain||a.answer))||'';
+  if(!body&&!(a.sources||[]).length)return '';
+  const src=(a.sources||[]).map(x=>esc((x.doc||'')+(x.loc?'（'+x.loc+'）':''))).join('；');
+  return '<div class="ma '+cv[1]+(open?'':' hidden')+'"><h4>'+(q.type==='申論'?'參考答案':'詳解')+'・'+cv[0]+'</h4><div class="tx">'+esc(clean(body))+'</div>'+(src?'<div class="src">出處：'+src+'</div>':'')+'</div>';
+}
+function qKey(subject,year,type,no){return [subject,year||0,type,String(no).trim()].join('|');}
+function normNo(no,type){no=String(no||'').replace(/[、.．\s第題]/g,'');if(type==='測驗')return String(parseInt(no,10)||no);return no;}
+async function importAnswers(file){
+  let js;try{js=JSON.parse(await file.text());}catch(e){toast('答案檔不是有效的 JSON：'+file.name);return;}
+  const arr=Array.isArray(js)?js:js.answers;
+  if(!Array.isArray(arr)){toast('答案檔格式不符：找不到 answers 清單');return;}
+  recompute();
+  const byQid=new Map(S.questions.map(q=>[q.qid,q]));
+  const byKey=new Map();for(const q of S.questions){const k=qKey(q.subject,q.year,q.type,normNo(q.no,q.type));if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(q);}
+  const rows=[],miss=[];
+  for(const a of arr){
+    let q=a.qid&&byQid.get(a.qid);
+    if(!q){const type=a.type||(/^\d+$/.test(String(a.no))?'測驗':'申論');const subj=canonSubject(a.subject)||a.subject;const c=byKey.get(qKey(subj,+a.year,type,normNo(a.no,type)))||[];
+      if(c.length===1)q=c[0];else if(c.length>1&&a.stem){const st=clean(a.stem).replace(/\s/g,'').slice(0,20);q=c.find(x=>qtext(x).replace(/\s/g,'').includes(st))||null;}}
+    if(!q){miss.push([a.subject,a.year,a.no].filter(Boolean).join(' '));continue;}
+    rows.push({qid:q.qid,answer:a.answer||'',explain:a.explain||null,sources:a.sources||[],coverage:['full','partial','none'].includes(a.coverage)?a.coverage:'full',updated_at:new Date().toISOString()});
+  }
+  for(let i=0;i<rows.length;i+=200){const {error}=await SB.from('model_answers').upsert(rows.slice(i,i+200));if(error){toast('寫入參考答案失敗：'+error.message,8000);return;}}
+  for(const r of rows)S.ma[r.qid]=r;
+  render();
+  const msg='已匯入 '+rows.length+' 題參考答案'+(miss.length?'；'+miss.length+' 題對應不到：'+miss.slice(0,5).join('、')+(miss.length>5?'…':''):'');
+  const w=$('#progwrap');if(w){w.classList.remove('hidden');$('#progtxt').textContent=msg;$('#progbar').style.width='100%';}toast(msg,8000);
+}
+function exportQuestions(){
+  recompute();
+  const out={format:'forensic-exam-questions',version:1,exported_at:new Date().toISOString(),questions:S.questions.map(q=>{const f=fileOf(q.fid);const {stem,opts}=qparts(q);return {qid:q.qid,subject:q.subject,year:q.year,exam:f&&f.meta?clean(f.meta.exam||''):'',type:q.type,no:q.no,section:q.section||'',stem,options:opts,answer:ansOf(q)||undefined,cats:CLS.get(q.qid).cats,has_model_answer:!!S.ma[q.qid]};})};
+  saveBlob('題目清單_'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));
+}
+async function getBlob(f){const {data,error}=await SB.storage.from('exams').download(f.storage_path);if(error)throw error;return data;}
+
+/* ===== 解析 ===== */
+function decodeName(bytes){try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){try{return new TextDecoder('big5').decode(bytes);}catch(e2){return Array.from(bytes,b=>String.fromCharCode(b)).join('');}}}
+async function pdfLines(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'}).promise;
+  const lines=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p);const tc=await page.getTextContent();
+    const rows=[];
+    for(const it of tc.items){
+      if(!it.str||!it.str.trim()&&!it.str.length)continue;
+      const x=it.transform[4],y=it.transform[5],fs=Math.hypot(it.transform[2],it.transform[3])||10;
+      let row=rows.find(r=>Math.abs(r.y-y)<fs*0.45);
+      if(!row){row={y,items:[]};rows.push(row);}
+      row.items.push({x,w:it.width,s:it.str,fs});
+    }
+    rows.sort((a,b)=>b.y-a.y);
+    for(const r of rows){
+      r.items.sort((a,b)=>a.x-b.x);
+      let s='',end=null;
+      for(const it of r.items){if(end!==null&&it.x-end>it.fs*0.25&&!s.endsWith(' '))s+=' ';s+=it.s;end=it.x+it.w;}
+      s=s.replace(/[\uFFFD\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ').trim(); if(s)lines.push(s);
+    }
+  }
+  return lines;
+}
+const NOISE=/^(座號|代號|頁次|全一張|全一頁|（?請接背面|請翻頁|背面尚有)|頁次\s*[：:]|^第\s*\d+\s*頁|^\d+\s*[－-]\s*\d+$|^\(?請接背面\)?$/;
+function parseMeta(lines,name){
+  const head=lines.slice(0,25).join('\n');
+  const m={};
+  let y=head.match(/(\d{2,3})\s*年(?:度)?/); if(!y)y=name.match(/(?:^|[^\d])(\d{2,3})\s*年/)||name.match(/^(0?9\d|1[0-4]\d)/);
+  m.year=y?parseInt(y[1],10):null;
+  if(m.year&&(m.year<80||m.year>150))m.year=null;
+  const s=head.match(/科\s*目(?:\s*名\s*稱)?\s*[：:]\s*([^\n]+)/);
+  m.subject=s?s[1].replace(/考試時間.*$/,'').replace(/\s*座號.*$/,'').trim():null;
+  const k=head.match(/類\s*科(?:\s*名\s*稱)?\s*[：:]\s*([^\n]+)/); m.kind=k?k[1].replace(/科\s*目.*$/,'').trim():'';
+  const g=head.match(/等\s*別\s*[：:]\s*([^\n]+)/); m.grade=g?g[1].replace(/類\s*科.*$/,'').trim():'';
+  const ei=lines.slice(0,6).findIndex(l=>/考試/.test(l)&&!/時間|作答/.test(l));let e=ei>=0?lines[ei]:'';if(e&&!/試題$/.test(e)&&lines[ei+1]&&/試題$/.test(lines[ei+1]))e+=lines[ei+1];m.exam=e.replace(/\s+/g,'').replace(/試題$/,'');
+  m.isAnswer=/標準答案|測驗式試題答案|更正答案|答案更正/.test(head);
+  if(!m.subject){const base=name.replace(/^.*\//,'').replace(/\.[^.]+$/,'');m.subject=base.replace(/^\d+[_\-\s]*/,'').replace(/[_\-]?(試題|答案|標準答案)$/,'')||base;m.subjectGuess=true;}
+  return m;
+}
+const CN='一二三四五六七八九十';
+function cnNum(s){if(s==='十')return 10;if(s.length===1)return CN.indexOf(s)+1;if(s[0]==='十')return 10+CN.indexOf(s[1])+1;if(s.length===2&&s[1]==='十')return (CN.indexOf(s[0])+1)*10;return (CN.indexOf(s[0])+1)*10+CN.indexOf(s[2])+1;}
+function splitQuestions(lines){
+  const qs=[];let cur=null,section='',expCN=1,expN=1,started=false;
+  const isNote=l=>/^※|注意|不必抄題|作答|計算器|本試題|本科目|鋼筆|原子筆|鉛筆|試卷|試卡|答案卡|座號|考試時間|^等\s*別|^類\s*科|^科\s*目/.test(l);
+  for(let raw of lines){
+    const l=raw.trim(); if(!l||NOISE.test(l))continue;
+    const sec=l.match(/^([甲乙丙丁])、\s*(.*)$/);
+    if(sec&&/申論|測驗|選擇|題/.test(sec[2]||'')){section=sec[1]+'、'+sec[2].replace(/[（(].*$/,'');expCN=1;expN=1;started=true;cur=null;continue;}
+    let mm=l.match(/^([一二三四五六七八九十]{1,3})\s*[、．.]\s*(.*)$/);
+    if(mm&&cnNum(mm[1])===expCN&&!(!started&&isNote(l))){cur={no:mm[1],type:'申論',section,text:mm[2]};qs.push(cur);expCN++;started=true;continue;}
+    mm=l.match(/^(\d{1,3})(?:\s+|[.．、]\s*)(\S.*)$/);
+    if(mm&&parseInt(mm[1],10)===expN&&!/^\d+\s*(分|小時|年|月|日|頁|%)/.test(l)){cur={no:mm[1],type:'測驗',section,text:mm[2]};qs.push(cur);expN++;started=true;continue;}
+    if(!started)continue;
+    if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);cur.text+=(br?'\n':'')+l;}
+  }
+  for(const q of qs){q.text=q.text.replace(/\n(?=[(（][A-DＡ-Ｄ][)）])/g,'\n').trim();}
+  return qs;
+}
+function addFileRecord(name,blob,lines,err){
+  const id=hash(name+'|'+blob.size);
+  if(S.files.some(f=>f.id===id))return null;
+  const rec={id,name,size:blob.size,blob,ext:(name.split('.').pop()||'').toLowerCase(),err:err||null,meta:null,qids:[]};
+  if(lines&&lines.length){
+    const pm=puaMap(lines.join('\n'));lines=lines.map(l=>clean(fixMarkers(l,pm)).trim()).filter(Boolean);
+    rec.meta=parseMeta(lines,name);rec.head=lines.slice(0,15).join('\n');
+    rec.meta.subjectKey=normSubject(rec.meta.subject);
+    if(rec.meta.isAnswer){rec.meta.answers=parseAnswers(lines);}
+    else{
+      const qs=splitQuestions(lines);
+      if(!qs.length)rec.err=rec.err||'找不到題號（一、二、…或 1、2、…），未切分題目';
+      for(const q of qs){
+        const qid=hash([rec.meta.subjectKey,rec.meta.year,rec.meta.exam,rec.meta.grade,q.section,q.no,q.text.slice(0,60)].join('|'));
+        S.questions.push({qid,fid:id,year:rec.meta.year,no:q.no,type:q.type,section:q.section,text:q.text});
+        rec.qids.push(qid);
+      }
+    }
+  }else if(!err){rec.err='讀不到文字（可能是掃描影像 PDF），請另行處理';rec.meta={year:null,subject:name.replace(/^.*\//,'').replace(/\.[^.]+$/,''),subjectGuess:true};rec.meta.subjectKey=normSubject(rec.meta.subject);}
+  S.files.push(rec);return rec;
+}
+function normSubject(s){return String(s||'未辨識科目').replace(/[（(][^）)]*[）)]/g,'').replace(/\s+/g,'').replace(/[：:]+$/,'')||'未辨識科目';}
+
+async function extract(name,data){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  const blob=new Blob([data],{type:ext==='pdf'?'application/pdf':'application/octet-stream'});
+  try{
+    if(ext==='pdf'){const lines=await pdfLines(data.slice(0));return addFileRecord(name,blob,lines);}
+    if(ext==='docx'){const r=await mammoth.extractRawText({arrayBuffer:data.slice(0)});return addFileRecord(name,blob,r.value.split(/\n+/));}
+    if(ext==='txt'){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(data);}catch(e){t=new TextDecoder('big5').decode(data);}return addFileRecord(name,blob,t.split(/\r?\n/));}
+    return addFileRecord(name,blob,null,'不支援的格式（.'+ext+'），已保留檔案但未解析');
+  }catch(e){return addFileRecord(name,blob,null,'解析失敗：'+(e&&e.message||e));}
+}
+async function handleZip(file){
+  const zip=await JSZip.loadAsync(file,{decodeFileName:decodeName});
+  const entries=[];
+  zip.forEach((p,f)=>{if(!f.dir&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(p)&&!/(^|\/)\._/.test(p))entries.push(f);});
+  return entries;
+}
+async function importFiles(fileList){
+  const prog=(t,pct)=>{const w=$('#progwrap');if(!w)return;w.classList.remove('hidden');if(t!=null)$('#progtxt').textContent=t;if(pct!=null)$('#progbar').style.width=pct+'%';};
+  let queue=[];
+  for(const f of fileList){try{(await handleZip(f)).forEach(e=>queue.push(e));}catch(e){prog('無法讀取 '+f.name+'：'+e.message);}}
+  let done=0,added=0;const failed=[];
+  while(queue.length){
+    const e=queue.shift();
+    prog('解析中（'+(done+1)+'）：'+e.name);
+    const data=await e.async('arraybuffer');
+    if(/\.zip$/i.test(e.name)){try{const inner=await JSZip.loadAsync(data,{decodeFileName:decodeName});inner.forEach((p,f)=>{if(!f.dir&&!/__MACOSX|\.DS_Store/.test(p)){f.name=e.name.replace(/\.zip$/i,'')+'/'+p;queue.push(f);}});}catch(err){}done++;continue;}
+    const rec=await extract(e.name,data);
+    if(rec){try{prog('上傳中（'+(done+1)+'）：'+e.name);await uploadRec(rec);added++;}catch(err){failed.push(e.name+'：'+err.message);S.files=S.files.filter(x=>x.id!==rec.id);S.questions=S.questions.filter(q=>q.fid!==rec.id);}}
+    done++;prog(null,Math.round(done/(done+queue.length)*100));
+  }
+  await loadStats();render();prog('完成：新增 '+added+' 個檔案到共用題庫（重複的檔案已略過）'+(failed.length?'；失敗 '+failed.length+' 個：'+failed.join('；'):'')+'。',100);
+}
+
+
+
+/* ===== 標準答案 ===== */
+function parseAnswers(lines){
+  const nums=[],ans=[];
+  for(const raw of lines){
+    const l=clean(raw).trim();
+    const nm=[...l.matchAll(/第\s*(\d{1,3})\s*題/g)].map(m=>+m[1]);
+    if(nm.length){nums.push(...nm);continue;}
+    if(/^題\s*號/.test(l)){nums.push(...(l.match(/\d{1,3}/g)||[]).map(Number));continue;}
+    const am=l.match(/^答\s*案\s*[：:]?\s*(.*)$/);
+    if(am){let toks=am[1].split(/\s+/).filter(Boolean);
+      if(toks.length===1&&/^[A-DＡ-Ｄ#＃]{2,}$/.test(toks[0]))toks=[...toks[0]];
+      ans.push(...toks.filter(t=>/^[A-DＡ-Ｄ#＃]+$|或/.test(t)).map(t=>t.replace(/[Ａ-Ｄ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace('＃','#')));}
+  }
+  const out={};const n=nums.length?nums:ans.map((_,i)=>i+1);
+  ans.forEach((a,i)=>{if(n[i]!=null)out[n[i]]=a;});
+  return out;
+}
+function codesOf(f){return new Set(((f.head||'')+' '+(f.meta&&f.meta.subject||'')).match(/(?<!\d)\d{4,5}(?!\d)/g)||[]);}
+let ANS=new Map(); /* fid -> answers */
+function linkAnswers(){
+  ANS=new Map();
+  const akeys=S.files.filter(f=>f.meta&&f.meta.isAnswer&&f.meta.answers&&Object.keys(f.meta.answers).length);
+  for(const f of S.files){
+    if(!f.meta||f.meta.isAnswer||!f.qids.length)continue;
+    const sub=subjOf(f),cs=codesOf(f);
+    let cand=akeys.filter(a=>subjOf(a)===sub&&a.meta.year===f.meta.year);
+    if(cand.length>1){const byCode=cand.filter(a=>[...codesOf(a)].some(c=>cs.has(c)));if(byCode.length)cand=byCode;}
+    if(cand.length)ANS.set(f.id,{ans:cand[0].meta.answers,src:cand[0].id});
+  }
+}
+function ansOf(q){if(q.type!=='測驗')return null;const a=ANS.get(q.fid);return a?(a.ans[+q.no]||null):null;}
+function ansFileOf(fid){const a=ANS.get(fid);return a?fileOf(a.src):null;}
+
+/* ===== 分類 ===== */
+let CLS=new Map();
+function recompute(){
+  linkAnswers();
+  const fm=new Map(S.files.map(f=>[f.id,f]));CLS=new Map();
+  for(const q of S.questions){
+    q.subject=subjOf(fm.get(q.fid));
+    const ov=S.overrides[q.qid]&&S.overrides[q.qid].filter(c=>ALL_CATS.includes(c));
+    const g=genCat(q);
+    if(g){CLS.set(q.qid,ov&&ov.length&&q.subject==='英文&憲法'?{mode:'manual',cats:ov,hits:[],gen:true}:{mode:'subject',cats:g,hits:[],gen:true});continue;}
+    if(!CLASSIFY_SUBJ.has(q.subject)){CLS.set(q.qid,{mode:'skip',cats:[],hits:[]});continue;}
+    const c=classify(qtext(q),q.type);
+    CLS.set(q.qid,ov&&ov.length?{mode:'manual',cats:ov,hits:c.hits}:c);
+  }
+}
+const fileOf=fid=>S.files.find(f=>f.id===fid);
+function subjGroups(){const g=new Map(SUBJ_NAMES.map(n=>[n,[]]));for(const f of S.files){if(!f.meta)f.meta={year:null,subject:''};const k=subjOf(f);if(!g.has(k))g.set(k,[]);g.get(k).push(f);}if(g.has(UNSUB)&&!g.get(UNSUB).length)g.delete(UNSUB);return g;}
+function catCount(){const m=new Map(ALL_CATS.map(n=>[n,0]));for(const q of S.questions)for(const c of CLS.get(q.qid).cats)m.set(c,(m.get(c)||0)+1);return m;}
+const manualList=()=>S.questions.filter(q=>CLS.get(q.qid).mode==='none');
+function qsByYear(a,b){return (b.year||0)-(a.year||0)||(a.fid<b.fid?-1:a.fid>b.fid?1:0)||(a.section||'').localeCompare(b.section||'')||(+a.no||cnN(a.no))-(+b.no||cnN(b.no));}
+const cnN=s=>{try{return cnNum(s)}catch(e){return 0}};
+
+/* ===== 下載 ===== */
+async function saveBlob(filename,blob){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+async function downloadZip(files,name){const z=new JSZip();const used=new Set();for(const f of files){let n=(f.meta&&f.meta.year?f.meta.year+'_':'')+baseName(f.name);while(used.has(n))n='_'+n;used.add(n);try{z.file(n,await getBlob(f));}catch(e){toast('無法下載 '+f.name);}}await saveBlob(name,await z.generateAsync({type:'blob'}));}
+const dlName=f=>(f.meta&&f.meta.year?f.meta.year+'_':'')+baseName(f.name);
+
+/* ===== 側邊目錄 ===== */
+function renderSide(){
+  const r=S.route,g=subjGroups(),cc=catCount(),man=manualList().length;
+  const on=(v,k)=>r.v===v&&(k===undefined||r.k===k)?' on':'';
+  const open=k=>S.sideOpen[k]!==false?' open':'';
+  let h='<button class="nav-a'+on('home')+'" data-go="home">總覽與匯入</button>';
+  h+='<h2>科目</h2>';
+  for(const [k,fs] of g){
+    const qn=fs.reduce((n,f)=>n+f.qids.length,0);
+    const yrs=[...new Set(fs.map(f=>f.meta.year||0))].sort((a,b)=>b-a);
+    h+='<details data-sk="s:'+esc(k)+'"'+(S.sideOpen['s:'+k]?' open':'')+'><summary><span class="lbl">'+esc(k)+'</span><span class="c">'+qn+'</span></summary><div class="sub">';
+    h+='<button class="nav-a'+on('subj',k)+'" data-go="subj" data-k="'+esc(k)+'">全部年度・下載</button>';
+    for(const y of yrs){const fsY=fs.filter(f=>(f.meta.year||0)===y&&!f.meta.isAnswer);const n=fsY.reduce((a,f)=>a+f.qids.length,0);
+      h+='<button class="nav-a'+(r.v==='set'&&r.kind==='sy'&&r.k===k+'|'+y?' on':'')+(n?'':' dim')+'" data-go="set" data-kind="sy" data-k="'+esc(k+'|'+y)+'"><span>'+(y?y+' 年':'年度未辨識')+'</span><span class="c">'+n+'</span></button>';}
+    h+='</div></details>';
+  }
+  h+='<h2>類科（物理・化學・生物）</h2><details data-sk="kc"'+open('kc')+'><summary><span class="lbl">鑑識類科</span><span class="c">'+CAT_NAMES.length+'</span></summary><div class="sub">';
+  for(const n of CAT_NAMES)h+='<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
+  h+='</div></details>';
+  h+='<h2>類科（一般科目）</h2>';
+  for(const n of GEN_CATS)h+='<button class="nav-a'+(r.v==='set'&&r.kind==='cat'&&r.k===n?' on':'')+(cc.get(n)?'':' dim')+'" data-go="set" data-kind="cat" data-k="'+esc(n)+'"><span>'+esc(n)+'</span><span class="c">'+cc.get(n)+'</span></button>';
+  h+='<h2>練習與統計</h2>';
+  h+='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
+  h+='<button class="nav-a'+on('stats')+'" data-go="stats">匿名統計</button>';
+  if(ME.is_admin)h+='<h2>管理</h2><button class="nav-a'+(r.v==='set'&&r.kind==='manual'?' on':'')+'" data-go="set" data-kind="manual"><span>待手動分類</span><span class="c">'+man+'</span></button><button class="nav-a'+on('files')+'" data-go="files">匯入紀錄</button>';
+  $('#side').innerHTML=h;
+}
+$('#side').addEventListener('click',e=>{
+  const b=e.target.closest('[data-go]');if(!b)return;
+  const v=b.dataset.go;
+  S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:S.route.mode||'list'}:{v,k:b.dataset.k};
+  S.quiz=null;S.filt=null;if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
+  render();window.scrollTo(0,0);
+});
+$('#side').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sk)S.sideOpen[d.dataset.sk]=d.open;},true);
+$('#tog').onclick=()=>$('#app').classList.toggle('collapsed');
+$('#scrim').onclick=()=>$('#app').classList.add('collapsed');
+if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
+
+/* ===== 主畫面 ===== */
+function render(){recompute();renderSide();const m=$('#main');
+  if(!S.files.length&&S.route.v!=='home')S.route={v:'home'};
+  if(S.route.v==='files'&&!ME.is_admin)S.route={v:'home'};
+  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats})[S.route.v](m);}
+
+function vHome(m){
+  const g=subjGroups(),cc=catCount(),qn=S.questions.length;
+  const inc=S.questions.filter(q=>!['skip'].includes(CLS.get(q.qid).mode)).length;
+  const multi=S.questions.filter(q=>CLS.get(q.qid).cats.length>1).length;
+  let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷 ZIP 或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">支援 ZIP 內的 PDF（需有文字層）、DOCX、TXT，以及 ZIP 內的 ZIP；檔案只在你的瀏覽器中處理。</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
+  if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
+  h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span></div></div>';
+  h+='<div class="card"><h2 class="pg">科目</h2><ul class="rows">';
+  for(const [k,fs] of g){const yrs=[...new Set(fs.map(f=>f.meta.year).filter(Boolean))].sort((a,b)=>b-a);const n=fs.reduce((a,f)=>a+f.qids.length,0);
+    h+='<li><div class="nm"><a data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>'+(k===UNSUB?' <span class="tag warn">請到匯入紀錄指定科目</span>':'')+'<div class="meta">'+(yrs.length?yrs.length+' 個年度（'+yrs[yrs.length-1]+'–'+yrs[0]+'）':'尚無檔案')+'・'+n+' 題</div></div>'+(n?'<button class="btn sm" data-go="set" data-kind="subj" data-k="'+esc(k)+'" data-mode="quiz">刷題</button>':'')+'</li>';}
+  h+='</ul></div><div class="card"><h2 class="pg">類科</h2><ul class="rows">';
+  for(const n of ALL_CATS){const c=cc.get(n);h+='<li><div class="nm"><a data-go="set" data-kind="cat" data-k="'+esc(n)+'">'+esc(n)+'</a><div class="meta">'+c+' 題'+(GEN_CATS.includes(n)?'・依科目歸類':'')+'</div></div>'+(c?'<button class="btn sm" data-go="set" data-kind="cat" data-k="'+esc(n)+'" data-mode="quiz">刷題</button>':'')+'</li>';}
+  h+='</ul></div>';
+  m.innerHTML=h;bindDrop();bindGo(m);
+}
+function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
+function bindDrop(){
+  const dz=$('#drop');if(!dz)return;$('#pick').onclick=()=>$('#file').click();
+  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over');};dz.ondragleave=()=>dz.classList.remove('over');
+  dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');routeFiles([...e.dataTransfer.files]);};
+}
+function routeFiles(list){S.route={v:'home'};render();const z=list.filter(f=>/\.zip$/i.test(f.name)),j=list.filter(f=>/\.json$/i.test(f.name));(async()=>{if(z.length)await importFiles(z);for(const f of j)await importAnswers(f);})();}
+$('#file').onchange=e=>{if(e.target.files.length)routeFiles([...e.target.files]);e.target.value='';};
+
+function vSubj(m){
+  const k=S.route.k,fs=subjGroups().get(k)||[];
+  const byY=new Map();for(const f of fs){const y=f.meta.year||0;if(!byY.has(y))byY.set(y,[]);byY.get(y).push(f);}
+  const n=fs.reduce((a,f)=>a+f.qids.length,0);
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(k)+'</h2><span class="note">'+n+' 題</span><span class="sp"></span>'+(n?'<button class="btn sm" data-go="set" data-kind="subj" data-k="'+esc(k)+'" data-mode="list">條列全部</button><button class="btn sm primary" data-go="set" data-kind="subj" data-k="'+esc(k)+'" data-mode="quiz">刷全部題目</button>':'')+(fs.length?'<button class="btn sm" id="dlall">下載全部年度（ZIP）</button>':'')+'</div>';
+  if(!fs.length)h+='<div class="card note">這個科目還沒有檔案。</div>';
+  for(const y of [...byY.keys()].sort((a,b)=>b-a)){
+    h+='<div class="yr">'+(y?y+' 年':'年度未辨識')+'</div><div class="card" style="padding:6px 14px"><ul class="rows">';
+    for(const f of byY.get(y).sort((a,b)=>(a.meta.isAnswer?1:0)-(b.meta.isAnswer?1:0))){
+      const af=ansFileOf(f.id);
+      h+='<li><div class="nm">'+(f.meta.isAnswer?'<span class="tag ok">答案</span>':'<span class="tag">試題</span>')+esc(baseName(f.name))+'<div class="meta">'+esc(clean([f.meta.exam,f.meta.grade].filter(Boolean).join('｜')))+(f.qids.length?'・'+f.qids.length+' 題':'')+(f.meta.isAnswer?'・解析出 '+Object.keys(f.meta.answers||{}).length+' 題答案':'')+(af?'・已對應標準答案':'')+'</div>'+(f.err?'<div class="note" style="color:var(--warn)">'+esc(f.err)+'</div>':'')+'</div>'+
+        (f.qids.length?'<button class="btn sm" data-go="set" data-kind="file" data-k="'+f.id+'" data-mode="list">條列</button><button class="btn sm" data-go="set" data-kind="file" data-k="'+f.id+'" data-mode="quiz">刷題</button>':'')+'<button class="btn sm" data-dl="'+f.id+'">下載</button></li>';
+    }
+    h+='</ul></div>';
+  }
+  m.innerHTML=h;bindGo(m);
+  const d=$('#dlall');if(d)d.onclick=async()=>{d.disabled=true;d.textContent='打包中…';await downloadZip(fs,k+'_歷年考題.zip');d.disabled=false;d.textContent='下載全部年度（ZIP）';};
+  m.querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{const f=fileOf(b.dataset.dl);b.disabled=true;try{saveBlob(dlName(f),await getBlob(f));}catch(e){toast('下載失敗：'+(e.message||e));}b.disabled=false;});
+}
+
+/* ===== 題目集合：條列 / 刷題 ===== */
+function setInfo(){
+  const r=S.route;let list=[],title='',sub='';
+  if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
+  else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
+  else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類':'僅物理鑑識、刑事化學、刑事生物三科的題目依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
+  else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='全體最常答錯的題目';sub='至少 3 次作答、依全體答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
+  else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯或標記「還不熟」的題目；答對後會自動移出。';}
+  return {list:list.sort(qsByYear),title,sub};
+}
+function vSet(m){
+  const r=S.route,info=setInfo();
+  const fl=S.filt||(S.filt={q:'',y:'',s:'',t:''});
+  const yrs=[...new Set(info.list.map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
+  const subs=[...new Set(info.list.map(q=>q.subject))];
+  let list=info.list.filter(q=>(!fl.q||qtext(q).includes(fl.q))&&(!fl.y||String(q.year)===fl.y)&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t));
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button></div></div>';
+  if(info.sub)h+='<div class="note" style="margin:-6px 0 10px">'+esc(info.sub)+'</div>';
+  h+='<div class="toolbar"><input type="search" id="fq" placeholder="搜尋題目文字" value="'+esc(fl.q)+'">'+(yrs.length>1?'<select id="fy"><option value="">全部年度</option>'+yrs.map(y=>'<option'+(String(y)===fl.y?' selected':'')+'>'+y+'</option>').join('')+'</select>':'')+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option'+(s===fl.s?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
+  m.innerHTML=h+'<div id="body"></div>';
+  m.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
+  const upd=()=>{fl.q=$('#fq').value.trim();fl.y=$('#fy')?$('#fy').value:'';fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft').value;S.quiz=null;render();const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);};
+  $('#fq').addEventListener('change',upd);$('#fq').addEventListener('keydown',e=>{if(e.key==='Enter')upd();});
+  ['#fy','#fs','#ft'].forEach(s=>{const el=$(s);if(el)el.onchange=upd;});
+  if(!list.length){$('#body').innerHTML='<div class="card note">沒有符合的題目。</div>';return;}
+  r.mode==='quiz'?quizView($('#body'),list):listView($('#body'),list,r.kind==='manual');
+}
+function tagsHTML(q,showSrc){
+  const c=CLS.get(q.qid);let t='';
+  if(showSrc)t+='<span class="tag type">'+esc(q.subject)+'</span><span class="tag type">'+(q.year?q.year+' 年':'年度未辨識')+'</span>';
+  t+='<span class="tag type">'+esc(q.type)+'</span>';
+  if(c.mode==='manual')t+='<span class="tag ok">手動分類</span>';
+  else if(c.mode==='related')t+='<span class="tag warn">關聯推定</span>';
+  else if(c.mode==='none')t+='<span class="tag warn">待分類</span>';
+  if(c.cats.length>1)t+='<span class="tag multi">跨 '+c.cats.length+' 類科</span>';
+  t+=c.cats.map(x=>'<span class="tag">'+esc(x)+'</span>').join('');
+  if(S.prac.res[q.qid])t+='<span class="tag '+(S.prac.res[q.qid]==='ok'?'ok':'bad')+'">'+(S.prac.res[q.qid]==='ok'?'上次答對':'上次答錯')+'</span>';
+  return t;
+}
+function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="statline">尚無人作答</div>';return '<div class="statline">全體匿名統計：'+st.users+' 人作答 '+st.n+' 次，答錯率 '+Math.round(st.wrong/st.n*100)+'%</div>';}
+const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
+function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
+function edHTML(q,open){
+  const c=CLS.get(q.qid),opts=q.subject==='英文&憲法'?['英文','憲法']:CAT_NAMES,sel=new Set(c.mode==='none'?[]:c.cats);
+  return '<div class="ed'+(open?'':' hidden')+'"><div class="chips">'+opts.map(n=>'<button class="chip'+(sel.has(n)?' on':'')+'" data-c="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div><div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm primary" data-save>儲存</button>'+(c.mode==='manual'?'<button class="btn sm" data-reset>還原自動分類</button>':'')+'</div></div>';
+}
+function kwHTML(q){const c=CLS.get(q.qid);if(c.gen||c.mode==='skip'||!ME.is_admin)return '';return '<span class="kw">命中：'+(c.hits&&c.hits.length?c.hits.slice(0,4).map(h=>esc(h.cat)+'（'+esc(h.s.concat(h.w).slice(0,3).join('、'))+'）').join('；'):'無')+'</span>';}
+function listView(el,list,editOpen){
+  const showSrc=!['file'].includes(S.route.kind);
+  let h='<div class="card"><ol class="qlist">';
+  for(const q of list){
+    const {stem,opts}=qparts(q),ans=ansOf(q);
+    h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>';
+    if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
+    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+'</div>'+maHTML(q,false)+statHTML(q)+(editable(q)?edHTML(q,editOpen):'')+'</li>';
+  }
+  el.innerHTML=h+'</ol></div>';
+  el.onclick=async e=>{
+    const li=e.target.closest('[data-q]');if(!li)return;const qid=li.dataset.q;
+    if(e.target.closest('[data-ma]')){const b=li.querySelector('.ma');const o=b.classList.toggle('hidden');e.target.textContent=(o?'顯示':'隱藏')+(e.target.textContent.includes('詳解')?'詳解':'參考答案');return;}
+    if(e.target.closest('[data-show]')){const ul=li.querySelector('.optl');const s=ul.classList.toggle('show');li.querySelector('.ansv').classList.toggle('hidden',!s);e.target.textContent=s?'隱藏答案':'顯示答案';return;}
+    edClick(e,li,qid);
+  };
+}
+async function edClick(e,box,qid){
+  if(e.target.closest('[data-edit]')){box.querySelector('.ed').classList.toggle('hidden');return true;}
+  const ch=e.target.closest('[data-c]');if(ch){ch.classList.toggle('on');return true;}
+  if(e.target.closest('[data-save]')){const cats=[...box.querySelectorAll('.chip.on')].map(b=>b.dataset.c);if(!cats.length){let n=box.querySelector('.err');if(!n){n=document.createElement('div');n.className='err';box.querySelector('.ed').appendChild(n);}n.textContent='請至少選一個類科';return true;}await saveOverride(qid,cats);render();return true;}
+  if(e.target.closest('[data-reset]')){await saveOverride(qid,null);render();return true;}
+  return false;
+}
+/* 刷題：一次一題，仿刷題庫版面 */
+function quizView(el,list){
+  const key=JSON.stringify([S.route,S.filt]);
+  if(!S.quiz||S.quiz.key!==key)S.quiz={key,ids:list.map(q=>q.qid),pos:0,ok:0,bad:0,cur:null,shuf:false};
+  const Z=S.quiz;
+  if(Z.pos>=Z.ids.length){
+    const n=Z.ok+Z.bad;
+    el.innerHTML='<div class="card" style="text-align:center"><div>本輪已全部作答完畢</div><div class="big">'+(n?Math.round(Z.ok/n*100)+'%':'–')+'</div><div class="note">本輪 '+Z.ids.length+' 題：答對 '+Z.ok+'、答錯 '+Z.bad+'</div><div class="actions" style="justify-content:center"><button class="btn primary" id="again">重新洗牌，再刷一輪</button><button class="btn" id="wr" '+(Z.roundWrong&&Z.roundWrong.length?'':'disabled')+'>只練本輪答錯的題目</button></div></div>';
+    $('#again').onclick=()=>{Z.ids=shuffle(Z.ids.slice());Z.pos=0;Z.ok=0;Z.bad=0;Z.cur=null;Z.roundWrong=[];render();};
+    $('#wr').onclick=()=>{Z.ids=shuffle([...new Set(Z.roundWrong)]);Z.pos=0;Z.ok=0;Z.bad=0;Z.cur=null;Z.roundWrong=[];render();};
+    return;
+  }
+  const q=S.questions.find(x=>x.qid===Z.ids[Z.pos]);
+  if(!Z.cur||Z.cur.id!==q.qid)Z.cur={id:q.qid,sel:null,done:false,text:''};
+  const c=Z.cur,{stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
+  const tot=Z.ids.length,pos=Math.min(Z.pos+(c.done?1:0),tot),n=Z.ok+Z.bad;
+  let h='<div class="bar"><span>進度 <b>'+pos+'</b> / <b>'+tot+'</b></span><span>答對 <b>'+Z.ok+'</b></span><span>答錯 <b>'+Z.bad+'</b></span><span>正確率 <b>'+(n?Math.round(Z.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><div class="prog"><i style="width:'+(tot?pos/tot*100:0)+'%"></i></div></div>';
+  h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div><div class="stem">'+esc(stem)+'</div>';
+  if(isMC){
+    h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
+  }else{
+    h+='<textarea id="saIn" placeholder="自述答案要點…">'+esc(c.text)+'</textarea>';
+  }
+  if(c.done&&isMC){
+    if(!ans)h+='<div class="verdict na">無標準答案資料，請自行判斷。</div>';
+    else if(ans==='#')h+='<div class="verdict na">一律給分（#）。</div>';
+    else h+='<div class="verdict '+(ans.includes(c.sel)?'ok':'bad')+'">'+(ans.includes(c.sel)?'答對了！':'答錯了，正解是 '+esc(ans))+'</div>';
+  }
+  if(c.done)h+=maHTML(q,true)+(!isMC&&!S.ma[q.qid]?'<div class="statline">本題尚無參考答案。</div>':'')+statHTML(q);
+  h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button>';
+  if(!c.done){h+=isMC?'<span><button class="btn sm" id="skip">稍後再做</button> <button class="btn primary" id="go" '+(c.sel?'':'disabled')+'>提交答案</button></span>':'<button class="btn primary" id="go">寫完了，自我評分</button>';}
+  else if((!isMC||!ans||ans==='#')&&c.self==null){h+='<span><button class="btn" id="sb">我還不熟</button> <button class="btn primary" id="so">我答得出來</button></span>';}
+  else h+='<button class="btn primary" id="next">'+(Z.pos+1>=tot?'看本輪結果':'下一題 →')+'</button>';
+  h+='</div>';
+  if(editable(q))h+='<div class="qfoot" style="margin-top:12px"><button class="lk" data-edit>調整類科</button>'+kwHTML(q)+'</div>'+edHTML(q,false);
+  h+='</div>';
+  el.innerHTML=h;
+  const card=el.querySelector('.card[data-q]');
+  card.onclick=async e=>{if(await edClick(e,card,q.qid))return;const o=e.target.closest('.opt:not(.locked)');if(o){c.sel=o.dataset.k;render();}};
+  const sa=$('#saIn');if(sa)sa.oninput=()=>{c.text=sa.value;};
+  const mark=(ok,self)=>{if(ok)Z.ok++;else{Z.bad++;(Z.roundWrong=Z.roundWrong||[]).push(q.qid);}recordAttempt(q.qid,c.sel,ok,self);};
+  const go=$('#go');if(go)go.onclick=()=>{if(isMC&&!c.sel)return;c.done=true;if(isMC&&ans&&ans!=='#')mark(ans.includes(c.sel));render();};
+  const so=$('#so');if(so)so.onclick=()=>{c.self=true;mark(true,true);render();};
+  const sb=$('#sb');if(sb)sb.onclick=()=>{c.self=false;mark(false,true);render();};
+  const nx=$('#next');if(nx)nx.onclick=()=>{Z.pos++;Z.cur=null;render();window.scrollTo({top:0,behavior:'smooth'});};
+  const pv=$('#prev');if(pv)pv.onclick=()=>{Z.pos=Math.max(0,Z.pos-1);Z.cur=null;render();};
+  const sk=$('#skip');if(sk)sk.onclick=()=>{const id=Z.ids.splice(Z.pos,1)[0];Z.ids.push(id);Z.cur=null;render();};
+  $('#shuf').onclick=()=>{const done=Z.ids.slice(0,Z.pos),rest=Z.ids.slice(Z.pos);Z.ids=done.concat(Z.shuf?rest.sort((a,b)=>Z.orig.indexOf(a)-Z.orig.indexOf(b)):shuffle(rest));if(!Z.shuf)Z.orig=Z.orig||list.map(x=>x.qid);Z.shuf=!Z.shuf;Z.cur=null;render();};
+}
+
+function vFiles(m){
+  setTimeout(()=>{const b=$('#expq');if(b)b.onclick=exportQuestions;},0);
+  const rows=S.files.slice().sort((a,b)=>((subjOf(a)===UNSUB||a.err)?0:1)-((subjOf(b)===UNSUB||b.err)?0:1)||a.name.localeCompare(b.name));
+  m.innerHTML='<div class="toolbar"><h2 class="pg" style="margin:0">匯入紀錄</h2><span class="sp"></span><button class="btn sm" id="expq">匯出題目清單（產生參考答案用）</button></div><div class="note" style="margin:-4px 0 10px">參考答案已匯入 '+Object.keys(S.ma).length+' 題。題目清單可連同筆記交給 AI 產生答案檔，再把答案檔拖回首頁的匯入方塊。</div><div class="card" style="overflow-x:auto"><table><tr><th>檔案</th><th>科目</th><th>年度</th><th>類型</th><th>題數</th><th>狀態</th><th></th></tr>'+rows.map(f=>'<tr><td>'+esc(f.name)+'</td><td><select data-sf="'+f.id+'">'+SUBJ_NAMES.concat([UNSUB]).map(n=>'<option'+(n===subjOf(f)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'+(S.subjOv[f.id]?' <span class="tag ok">手動</span>':subjOf(f)===UNSUB?' <span class="tag warn">未辨識</span>':'')+'<div class="note">'+esc(clean(f.meta&&f.meta.subject||''))+'</div></td><td>'+(f.meta&&f.meta.year||'<span class="tag warn">未辨識</span>')+'</td><td>'+(f.meta&&f.meta.isAnswer?'答案（'+Object.keys(f.meta.answers||{}).length+' 題）':'試題')+'</td><td>'+f.qids.length+'</td><td>'+(f.err?'<span class="tag warn">'+esc(f.err)+'</span>':'<span class="tag ok">完成</span>')+'</td><td><button class="btn sm" data-del="'+f.id+'">刪除</button></td></tr>').join('')+'</table><div class="note" style="margin-top:8px">「科目」欄下方小字為檔案中讀到的原始科目文字；辨識錯誤時可直接用下拉選單改正，會記住你的選擇。</div></div>';
+  m.onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='確定刪除？';return;}b.disabled=true;if(await deleteFile(fileOf(b.dataset.del))){toast('已從共用題庫刪除');render();}};
+  m.onchange=async e=>{const sel=e.target.closest('[data-sf]');if(!sel)return;const fid=sel.dataset.sf,f=fileOf(fid);delete S.subjOv[fid];const auto=subjOf(f);await saveSubjOv(fid,sel.value===auto?null:sel.value);render();};
+}
+
+function hardList(){return Object.entries(S.stats).filter(([id,st])=>st.n>=3&&st.wrong>0&&S.questions.some(q=>q.qid===id)).map(([qid,st])=>({qid,...st,rate:st.wrong/st.n})).sort((a,b)=>b.rate-a.rate||b.n-a.n).slice(0,50);}
+function vStats(m){
+  const cc=new Map();
+  for(const q of S.questions){const st=S.stats[q.qid];for(const c of CLS.get(q.qid).cats){const x=cc.get(c)||{q:0,done:0,n:0,w:0};x.q++;if(st&&st.n){x.done++;x.n+=st.n;x.w+=st.wrong;}cc.set(c,x);}}
+  const tot=Object.values(S.stats).reduce((a,s)=>({n:a.n+s.n,w:a.w+s.wrong}),{n:0,w:0});
+  const hard=hardList();
+  let h='<h2 class="pg">匿名統計</h2><div class="card"><div class="stats"><span>作答統計 <b>'+tot.n+'</b> 次</span><span>答錯率統計 <b>'+(tot.n?Math.round(tot.w/tot.n*100)+'%':'–')+'</b></span><span>有人作答過的題目 <b>'+Object.keys(S.stats).length+'</b></span></div><div class="note" style="margin-top:6px">匿名統計作答次數與答錯率</div></div>';
+  h+='<div class="card"><h2 class="pg">各類科答錯率</h2><table><tr><th>類科</th><th>題數</th><th>有人作答</th><th>作答次數</th><th>答錯率</th></tr>'+ALL_CATS.filter(c=>cc.has(c)).map(c=>{const x=cc.get(c);return '<tr><td><a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a></td><td>'+x.q+'</td><td>'+x.done+'</td><td>'+x.n+'</td><td>'+(x.n?Math.round(x.w/x.n*100)+'%':'–')+'</td></tr>';}).join('')+'</table></div>';
+  h+='<div class="card"><div class="toolbar"><h2 class="pg" style="margin:0">最常答錯的題目</h2><span class="sp"></span>'+(hard.length?'<button class="btn sm primary" data-go="set" data-kind="hard" data-mode="quiz">刷這些題目</button>':'')+'</div>';
+  h+=hard.length?'<ul class="rows">'+hard.slice(0,20).map(x=>{const q=S.questions.find(y=>y.qid===x.qid);return '<li><div class="nm">'+esc(qparts(q).stem.slice(0,60))+'<div class="meta">'+esc(q.subject)+'・'+(q.year||'')+' 年・'+esc(qLabel(q))+'</div></div><span class="tag bad">答錯率 '+Math.round(x.rate*100)+'%（'+x.n+' 次）</span></li>';}).join('')+'</ul>':'<div class="note">累積至少 3 次作答的題目後出現。</div>';
+  m.innerHTML=h+'</div>';bindGo(m);
+}
+
+/* ===== 登入 ===== */
+function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList.toggle('hidden',!on);}
+function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
+function showLogin(){
+  shell(false);$('#who').textContent='';
+  $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考題資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記在你的帳號下。</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
+  $('#glogin').onclick=async()=>{const {error}=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('#lerr').textContent='登入失敗：'+error.message;};
+}
+function showProfile(p,user){
+  shell(false);
+  $('#main').innerHTML='<div class="card login"><h2 class="pg">填寫基本資料</h2><p class="note">'+esc(user.email||'')+'</p><label>學號<input id="sid" value="'+esc(p&&p.student_id||'')+'" autocomplete="off"></label><label>姓名<input id="snm" value="'+esc(p&&p.name||'')+'" autocomplete="name"></label><div class="err" id="perr"></div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="psave">儲存並進入題庫</button><button class="btn" id="pout">登出</button></div></div>';
+  const clr=()=>{$('#perr').textContent='';};$('#sid').oninput=clr;$('#snm').oninput=clr;
+  $('#pout').onclick=async()=>{await SB.auth.signOut();showLogin();};
+  $('#psave').onclick=async()=>{
+    const sid=$('#sid').value.trim(),nm=$('#snm').value.trim();
+    if(!sid){$('#perr').textContent='請輸入學號';return;}
+    if(!nm){$('#perr').textContent='請輸入姓名';return;}
+    $('#psave').disabled=true;
+    const r=p?await SB.from('profiles').update({student_id:sid,name:nm,email:user.email}).eq('id',user.id):await SB.from('profiles').insert({id:user.id,email:user.email,student_id:sid,name:nm});
+    if(r.error){$('#perr').textContent='儲存失敗：'+r.error.message;$('#psave').disabled=false;return;}
+    afterLogin(user);
+  };
+}
+async function afterLogin(user){
+  const {data:p,error}=await SB.from('profiles').select('id,email,student_id,name,is_admin').eq('id',user.id).maybeSingle();
+  if(error){$('#main').innerHTML='<div class="card login"><div class="err">讀取帳號資料失敗：'+esc(error.message)+'</div><div class="note">請確認已在 Supabase 執行 setup.sql。</div></div>';return;}
+  if(!p||!p.student_id||!p.name){showProfile(p,user);return;}
+  ME=p;shell(true);
+  $('#who').innerHTML=esc(p.name)+'（'+esc(p.student_id)+'）'+(p.is_admin?' <span class="tag ok">管理者</span>':'')+' <button class="lk" id="edp">修改資料</button> <button class="lk" id="out">登出</button>';
+  $('#out').onclick=async()=>{await SB.auth.signOut();location.reload();};
+  $('#edp').onclick=()=>showProfile(p,user);
+  $('#main').innerHTML='<div class="card note">載入題庫中…</div>';
+  try{await loadAll();}catch(e){$('#main').innerHTML='<div class="card"><div class="err">載入題庫失敗：'+esc(e.message||e)+'</div></div>';return;}
+  render();
+}
+(async()=>{
+  if(!CFG.url||!CFG.anonKey||!window.supabase){showSetup();return;}
+  SB=supabase.createClient(CFG.url,CFG.anonKey);
+  const {data}=await SB.auth.getSession();
+  if(!data||!data.session){showLogin();return;}
+  afterLogin(data.session.user);
+})();
+</script>
+</body>
+</html>
