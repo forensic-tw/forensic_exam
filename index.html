@@ -508,9 +508,9 @@ async function reparseFile(f){
   if(!f.storage_path||!f.meta||f.meta.isAnswer||!['pdf','docx','txt'].includes(f.ext))return 0;
   const blob=await getBlob(f),buf=await blob.arrayBuffer();
   let lines=f.ext==='pdf'?await pdfLines(buf):f.ext==='docx'?(await mammoth.extractRawText({arrayBuffer:buf})).value.split(/\n+/):new TextDecoder('utf-8').decode(buf).split(/\r?\n/);
-  const pm=puaMap(lines.join('\n'));lines=lines.map(l=>clean(fixMarkers(l,pm)).trim()).filter(Boolean);
+  const pm=puaMap(lines.join('\n'));lines=lines.map(l=>l===GAP?l:clean(fixMarkers(l,pm)).trim()).filter(Boolean);
   const m=f.meta,key=m.subjectKey||normSubject(m.subject);
-  const ny=yearFromName(f.name)||yearFromText(lines.slice(0,25).join('\n'));
+  const ny=yearFromName(f.name)||yearFromText(lines.filter(l=>l!==GAP).slice(0,25).join('\n'));
   if(ny&&ny!==m.year){m.year=ny;await SB.from('files').update({meta:m}).eq('id',f.id);}
   const old=(S.qAll||S.questions).filter(q=>q.fid===f.id),oldBy=new Map();for(const q of old){const k=[q.section||'',q.no,q.type].join('|');if(!oldBy.has(k))oldBy.set(k,q.qid);}
   const qs=splitQuestions(lines).map(q=>{const prev=oldBy.get([q.section||'',q.no,q.type].join('|'));return {qid:prev||hash([key,m.year,m.exam,m.grade,q.section,q.no,q.text.slice(0,60)].join('|')),fid:f.id,year:m.year,no:q.no,type:q.type,section:q.section,text:q.text};});
@@ -518,7 +518,7 @@ async function reparseFile(f){
   const keep=new Set(qs.map(q=>q.qid)),drop=old.filter(q=>!keep.has(q.qid)).map(q=>q.qid);
   let r=await SB.from('questions').upsert(qs);if(r.error)throw new Error(r.error.message);
   for(let i=0;i<drop.length;i+=200){r=await SB.from('questions').delete().in('qid',drop.slice(i,i+200));if(r.error)throw new Error(r.error.message);}
-  await SB.from('files').update({n_questions:qs.length}).eq('id',f.id);
+  await SB.from('files').update({n_questions:qs.length,err:null}).eq('id',f.id);f.err=null;
   S.qAll=(S.qAll||S.questions).filter(q=>q.fid!==f.id).concat(qs);S.questions=S.qAll.filter(q=>!isDel(q.qid));f.qids=qs.filter(q=>!isDel(q.qid)).map(q=>q.qid);
   return drop.length;
 }
@@ -546,7 +546,11 @@ async function pdfLines(buf){
       row.items.push({x,w:it.width,s:it.str,fs});
     }
     rows.sort((a,b)=>b.y-a.y);
+    const gs=rows.slice(1).map((r,i)=>rows[i].y-r.y).filter(g=>g>0).sort((a,b)=>a-b),med=gs.length?gs[Math.floor(gs.length/2)]:0;
+    let prevY=null;
     for(const r of rows){
+      if(prevY!==null&&med&&prevY-r.y>med*1.55&&lines.length&&lines[lines.length-1]!==GAP)lines.push(GAP);
+      prevY=r.y;
       r.items.sort((a,b)=>a.x-b.x);
       let s='',end=null;
       for(const it of r.items){if(end!==null&&it.x-end>it.fs*0.25&&!s.endsWith(' '))s+=' ';s+=it.s;end=it.x+it.w;}
@@ -555,6 +559,8 @@ async function pdfLines(buf){
   }
   return lines;
 }
+/* 段落間距標記：題號不是文字（印成圖形）時，改用段落間距切題 */
+const GAP='\u3014段\u3015';
 const NOISE=/^(座號|代號|頁次|全一張|全一頁|（?請接背面|請翻頁|背面尚有)|頁次\s*[：:]|^第\s*\d+\s*頁|^\d+\s*[－-]\s*\d+$|^\(?請接背面\)?$/;
 /* 年度：檔名代碼（如 102080_1203 → 102）優先，其次考卷抬頭；PDF 抽字常把「103」拆成「1 0 3」 */
 const joinDigits=t=>String(t||'').replace(/(\d)[ \t\u3000]+(?=\d)/g,'$1');
@@ -591,7 +597,28 @@ function cnNum(s){if(s==='十')return 10;if(s.length===1)return CN.indexOf(s)+1;
 const HEAD_MK=/代\s*號|等\s*別|類\s*科|科\s*目|考試時間|座\s*號|不必抄題|全一頁|全[二三四五]頁|禁止使用電子計算器|本試題/g;
 const isHeadLine=t=>/^\d{2,3}\s*年(?:度)?\s*(?:公務|特種|專門|第|警察|一般|高等|普通|國家)/.test(t)||((t.match(HEAD_MK)||[]).length>=2);
 function isHeaderQ(q){const t=joinDigits(q.text||'');const n=(t.match(HEAD_MK)||[]).length;return n>=3&&(/^\d{0,3}\s*年/.test(t)||/不必抄題|考試時間/.test(t));}
-function splitQuestions(lines){return splitQuestions0(lines).filter(q=>!isHeaderQ(q));}
+function splitQuestions(lines){
+  const plain=lines.filter(l=>l!==GAP);
+  const qs=splitQuestions0(plain).filter(q=>!isHeaderQ(q));
+  if(qs.length||!lines.includes(GAP))return qs;
+  return splitByGap(lines);
+}
+function splitByGap(lines){
+  // 抬頭結束位置：最後一行注意事項／考試資訊
+  let start=0;const lim=Math.min(lines.length,40);
+  for(let i=0;i<lim;i++){const l=lines[i];if(l!==GAP&&(/注意|不必抄題|本科目|考試時間|座\s*號|代\s*號|頁\s*次|科\s*目|類\s*科|等\s*別|試題$/.test(l)||isHeadLine(joinDigits(l))))start=i+1;}
+  const paras=[];let cur=[];
+  for(const l of lines.slice(start)){if(l===GAP){if(cur.length)paras.push(cur);cur=[];continue;}if(NOISE.test(l))continue;cur.push(l);}
+  if(cur.length)paras.push(cur);
+  const qs=[];
+  for(const p of paras){
+    let t='';for(const l of p){t+=(t&&/[A-Za-z0-9,.)]$/.test(t)&&/^[A-Za-z(]/.test(l)?' ':'')+l;}
+    t=t.replace(/(?=[(（][一二三四五六七八九十][)）])/g,'\n').replace(/^\n/,'').trim();
+    if(t.length<8||isHeaderQ({text:t})||/^(※|注意)/.test(t))continue;
+    qs.push({no:CN[qs.length]||String(qs.length+1),type:'申論',section:'',text:t,byGap:true});
+  }
+  return qs.length>=1&&qs.length<=10?qs:[];
+}
 function splitQuestions0(lines){
   const qs=[];let cur=null,section='',expCN=1,expN=1,started=false;
   const isNote=l=>/^※|注意|不必抄題|作答|計算器|本試題|本科目|鋼筆|原子筆|鉛筆|試卷|試卡|答案卡|座號|考試時間|^等\s*別|^類\s*科|^科\s*目/.test(l);
@@ -615,10 +642,11 @@ function addFileRecord(name,blob,lines,err){
   if(S.files.some(f=>f.id===id))return null;
   const rec={id,name,size:blob.size,blob,ext:(name.split('.').pop()||'').toLowerCase(),err:err||null,meta:null,qids:[]};
   if(lines&&lines.length){
-    const pm=puaMap(lines.join('\n'));lines=lines.map(l=>clean(fixMarkers(l,pm)).trim()).filter(Boolean);
-    rec.meta=parseMeta(lines,name);rec.head=lines.slice(0,15).join('\n');
+    const pm=puaMap(lines.join('\n'));lines=lines.map(l=>l===GAP?l:clean(fixMarkers(l,pm)).trim()).filter(Boolean);
+    const plain=lines.filter(l=>l!==GAP);
+    rec.meta=parseMeta(plain,name);rec.head=plain.slice(0,15).join('\n');
     rec.meta.subjectKey=normSubject(rec.meta.subject);
-    if(rec.meta.isAnswer){rec.meta.answers=parseAnswers(lines);}
+    if(rec.meta.isAnswer){rec.meta.answers=parseAnswers(plain);}
     else{
       const qs=splitQuestions(lines);
       if(!qs.length)rec.err=rec.err||'找不到題號（一、二、…或 1、2、…），未切分題目';
