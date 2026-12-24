@@ -300,10 +300,10 @@ const CAT_NAMES=CATS.map(c=>c[0]);
 const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查','法學知識','警察法規'];
 const ALL_CATS=CAT_NAMES.concat(GEN_CATS);
 /* ===== 科目 ===== */
-const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
+const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯罪偵杳','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
   /* 99 年以前的舊制考科（刑事化學、犯罪偵查、國文與新制同名，直接併入） */
-  ['刑事鑑識（99年）',['刑事鑑識']],['現場與證物處理（99年）',['現場與證物處理','現場與證物']],['法學知識與英文（99年）',['法學知識與英文','法學知識']],['警察法規（99年）',['警察法規']]];
-const OLD_SUBJ=new Set(['刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）']);
+  ['刑事鑑識（99年）',['刑事鑑識']],['現場與證物處理（99年）',['現場與證物處理','現場及證物處理','現場與證物','現場及證物']],['中華民國憲法（99年）',['中華民國憲法（99年）']],['法學知識與英文（99年）',['法學知識與英文','法學知識']],['警察法規（99年）',['警察法規']]];
+const OLD_SUBJ=new Set(['中華民國憲法（99年）','刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）']);
 /* 比對順序：舊制科目名稱較長且會包含新制別名（如「法學知識與英文（包括中華民國憲法…）」），需先比對；
    但新制「警察情境實務（包括警察法規…）」要比「警察法規」先比對 */
 const SUBJ_MATCH=(()=>{const by=Object.fromEntries(SUBJECTS);const first=['警察情境','刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）'];return first.map(n=>[n,by[n]]).concat(SUBJECTS.filter(x=>!first.includes(x[0])));})();
@@ -312,7 +312,7 @@ const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物','刑�
 const SUBJ_RENAME={'犯偵':'犯罪偵查','刑事鑑識（99年前）':'刑事鑑識（99年）','現場與證物處理（99年前）':'現場與證物處理（99年）','法學知識與英文（99年前）':'法學知識與英文（99年）','警察法規（99年前）':'警察法規（99年）'};
 /* 舊制科目只用於 99 年（含）以前的考卷；年度較新的考卷不會被歸到舊制科目 */
 let CANON_YEAR=null;
-function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(!(CANON_YEAR>99&&OLD_SUBJ.has(n)))if(al.some(a=>c.includes(a)))return n;}return null;}
+function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(!(CANON_YEAR>99&&OLD_SUBJ.has(n)))if(n==='英文&憲法'&&CANON_YEAR&&CANON_YEAR<=99&&!/英文/.test(c)&&al.some(a=>c.includes(a)))return '中華民國憲法（99年）';else if(al.some(a=>c.includes(a)))return n;}return null;}
 function subjOf(f){if(!f)return UNSUB;const ov=S.subjOv[f.id];if(ov)return SUBJ_RENAME[ov]||ov;const m=f.meta||{};const hl=(f.head||'').split('\n');const sl=hl.flatMap((l,i)=>/科\s*目/.test(l)?[l,hl[i+1]||'']:[]).join(' ');CANON_YEAR=fileYear(f);try{return canonSubject(m.subject,sl,f.head,baseName(f.name))||UNSUB;}finally{CANON_YEAR=null;}}
 
 function mkRe(k){const e=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return /^[A-Za-z0-9 .\/\-]+$/.test(k)?new RegExp('(?<![A-Za-z0-9])'+e+'(?![A-Za-z])','i'):new RegExp(e);}
@@ -348,6 +348,7 @@ function genCat(q){
   if(q.subject==='警察情境')return ['情境'];
   if(q.subject==='犯罪偵查')return ['犯罪偵查'];
   if(q.subject==='警察法規（99年）')return ['警察法規'];
+  if(q.subject==='中華民國憲法（99年）')return ['憲法'];
   if(q.subject==='法學知識與英文（99年）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
   if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
   return null;
@@ -545,7 +546,9 @@ async function reparseFile(f){
   const em=expectedMC(lines.filter(l=>l!==GAP));
   if((ny&&ny!==m.year)||em!==(m.expectMC||null)){if(ny)m.year=ny;m.expectMC=em;await SB.from('files').update({meta:m}).eq('id',f.id);}
   const old=(S.qAll||S.questions).filter(q=>q.fid===f.id),oldBy=new Map();for(const q of old){const k=[q.section||'',q.no,q.type].join('|');if(!oldBy.has(k))oldBy.set(k,q.qid);}
-  const qs=splitQuestions(lines).map(q=>{const prev=oldBy.get([q.section||'',q.no,q.type].join('|'));return {qid:prev||hash([key,m.year,m.exam,m.grade,q.section,q.no,q.text.slice(0,60)].join('|')),fid:f.id,year:m.year,no:q.no,type:q.type,section:q.section,text:q.text};});
+  let sq=splitQuestions(lines);
+  if(f.ext==='pdf'&&!sq.some(q=>q.type==='測驗')){const lq=layoutMC(LAST_LAYOUT,pm,sq.length?/測驗部分|選擇題部分|^[乙丙][、．]/:null);if(lq.length)sq=sq.filter(q=>q.type==='申論'&&q.section&&!/測驗/.test(q.section)).concat(lq);}
+  const qs=sq.map(q=>{const prev=oldBy.get([q.section||'',q.no,q.type].join('|'));return {qid:prev||hash([key,m.year,m.exam,m.grade,q.section,q.no,q.text.slice(0,60)].join('|')),fid:f.id,year:m.year,no:q.no,type:q.type,section:q.section,text:q.text};});
   if(!qs.length)return 0;
   const keep=new Set(qs.map(q=>q.qid)),drop=old.filter(q=>!keep.has(q.qid)).map(q=>q.qid);
   let r=await SB.from('questions').upsert(qs);if(r.error)throw new Error(r.error.message);
@@ -576,7 +579,7 @@ async function pdfAssets(){
 async function pdfLines(buf){
   const base=await pdfAssets();
   const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;
-  const lines=[];
+  const lines=[];LAST_LAYOUT=[];
   for(let p=1;p<=pdf.numPages;p++){
     const page=await pdf.getPage(p);const tc=await page.getTextContent();
     const rows=[];
@@ -594,6 +597,7 @@ async function pdfLines(buf){
       if(prevY!==null&&med&&prevY-r.y>med*1.55&&lines.length&&lines[lines.length-1]!==GAP)lines.push(GAP);
       prevY=r.y;
       r.items.sort((a,b)=>a.x-b.x);
+      {const vis=r.items.filter(it=>it.s.trim());if(vis.length)LAST_LAYOUT.push({p,y:r.y,x:vis[0].x,fs:vis[0].fs,its:vis.map(it=>({x:it.x,w:it.w,s:it.s}))});}
       let s='',end=null;const its=r.items;
       const isMk=t=>/^\s*(?:[\uE000-\uF8FF]|[(（][A-DＡ-Ｄ][)）]|[ⒶⒷⒸⒹ])/.test(t);
       const BL=' ____ ';
@@ -610,6 +614,60 @@ async function pdfLines(buf){
     }
   }
   return lines;
+}
+/* ===== 版面切題：題號與選項標記都是圖形（不是文字）的舊考卷（如 92 年） =====
+   依縮排判斷：題幹從固定的 x 位置開始，選項縮排得較深，同一列多個選項之間有大段空白。 */
+let LAST_LAYOUT=null;
+function layoutMC(rows,pm,startRe){try{return layoutMC0(rows,pm,startRe);}catch(e){console.warn('layoutMC',e);return [];}}
+function layoutMC0(rows,pm,startRe){
+  if(!rows||rows.length<10)return [];
+  let i0=0;if(startRe){const k=rows.findIndex(r=>startRe.test(r.its.map(it=>it.s).join('')));if(k>=0)i0=k+1;}
+  rows=rows.slice(i0);
+  const segsOf=(r,cols)=>{const out=[];let cur='',e=null;for(const it of r.its){const g=e===null?0:it.x-e;
+      if(e!==null&&(cols?(g>r.fs*0.8&&cols.some(c=>Math.abs(c-it.x)<=3))||g>r.fs*3:g>r.fs*0.8)){out.push(cur);cur='';}
+      else if(e!==null&&g>r.fs*0.25&&/[A-Za-z0-9]$/.test(cur))cur+=' ';cur+=it.s;e=it.x+it.w;}out.push(cur);return out;};
+  for(const r of rows)r.segs=segsOf(r,null);
+  const T=t=>clean(fixMarkers(t,pm)).trim();
+  const hist=new Map();for(const r of rows){const k=Math.round(r.x);hist.set(k,(hist.get(k)||0)+1);}
+  const xs=[...hist.entries()].filter(e=>e[1]>=3);
+  let best=null;
+  for(const [a,ca] of xs)for(const [b,cb] of xs){const d=b-a;if(d>=4&&d<=30){const sc=Math.min(ca,cb);if(!best||sc>best.sc)best={a,b,sc};}}
+  if(!best||best.sc<3)return [];
+  const near=(x,v)=>Math.abs(x-v)<=2.5;
+  // 選項欄位：選項列中，大段空白之後出現的起始位置，出現 3 次以上的才算一欄
+  {const bins=new Map();for(const r of rows){if(!near(r.x,best.b))continue;let e=null;for(const it of r.its){if(e!==null&&it.x-e>r.fs*0.8){const k=Math.round(it.x/2)*2;bins.set(k,(bins.get(k)||0)+1);}e=it.x+it.w;}}
+   const cols=[...bins.entries()].filter(x=>x[1]>=3).map(x=>x[0]);for(const r of rows)if(near(r.x,best.b))r.segs=segsOf(r,cols);}
+  const ys=rows.slice(1).map((r,i)=>r.p===rows[i].p?rows[i].y-r.y:0).filter(g=>g>0).sort((a,b)=>a-b),med=ys.length?ys[Math.floor(ys.length/2)]:12;
+  const qs=[];let cur=null,prev=null,lastOpt=false,lastN=0,pend=[],pas=null;
+  for(const r of rows){
+    const txt=T(r.segs.join(' '));
+    if(!txt||NOISE.test(txt)||isRepeatHead(txt)){continue;}
+    const gap=prev&&prev.p===r.p?prev.y-r.y:999;
+    const endQ=cur&&!cur.opts.length&&/[？?：:]\s*$/.test(cur.stem);
+    // 題幹已結束（以？或：結尾）而下一列不在題幹位置：選項的數字是圖形，只剩「日 日 日 日」之類的文字
+    if(cur&&endQ&&!near(r.x,best.a)&&r.x>best.a+2&&r.x<best.b+80){for(const sg of (near(r.x,best.b)?r.segs:segsOf(r,null))){const t=T(sg);if(t)cur.opts.push(t);}lastOpt=true;prev=r;continue;}
+    if(near(r.x,best.a)){
+      const pj=pend.join('');if(pj.length>40)pas=pj.replace(/^[一二三四五六七八九十]+[、．.]\s*/,'');pend=[];
+      if(!cur||lastOpt||endQ||(gap>med*1.6&&(cur.opts.length||/[。？?：:）)]\s*$/.test(cur.stem)||(/[？?：:]/.test(cur.stem)&&(r.segs.filter(x=>x.trim()).length===1||/[？?：:]/.test(r.segs[0]||'')||/[？?：:]\s*$/.test(txt)))))){cur={stem:txt,opts:[],pas};qs.push(cur);lastN=0;}
+      else cur.stem+=(/[A-Za-z0-9,.]$/.test(cur.stem)&&/^[A-Za-z]/.test(txt)?' ':'')+txt;
+      lastOpt=false;
+    }else if(near(r.x,best.b)&&cur){
+      const ts=r.segs.map(T).filter(Boolean);
+      // 選項文字太長換行：換行後每欄只剩一兩個字，接回上一列同一欄的選項
+      if(lastOpt&&lastN&&ts.length<=lastN&&ts.every(t=>t.length<=3)&&cur.opts.length>=lastN){const k=cur.opts.length-lastN;ts.forEach((t,i)=>cur.opts[k+i]+=t);}
+      else{for(const t of ts)cur.opts.push(t);lastN=ts.length;}
+      lastOpt=true;
+    }else if(cur&&r.x>best.b+2&&r.x<best.b+80){
+      if(lastOpt&&cur.opts.length)cur.opts[cur.opts.length-1]+=txt;else cur.stem+=txt;
+    }else if((cur||startRe)&&r.x<best.a-2&&!/本試題|單一選擇題|共\s*\S{1,3}\s*題|劃記|不予計分|電子計算器/.test(txt)){pend.push(txt);}
+    prev=r;
+  }
+  // 選項多於 4 個時，把只有一兩個字的片段（換行或字型切換造成）併回前一個選項
+  for(const q of qs){let g=0;while(q.opts.length>4&&g++<6){const i=q.opts.findIndex((o,k)=>k>0&&o.length<=2);if(i<0)break;q.opts[i-1]+=q.opts[i];q.opts.splice(i,1);}}
+  const ok=qs.filter(q=>q.opts.length>=3&&q.opts.length<=5).length;
+  if(qs.length<5||ok<qs.length*0.6)return [];
+  return qs.map((q,i)=>({no:String(i+1),type:'測驗',section:'',byLayout:true,
+    text:(q.pas?'【閱讀文章】\n'+q.pas+'\n\n':'')+q.stem+(q.opts.length?'\n'+q.opts.map((o,j)=>'('+'ABCDE'[j]+')'+o).join('\n'):'')}));
 }
 /* 段落間距標記：題號不是文字（印成圖形）時，改用段落間距切題 */
 const GAP='\u3014段\u3015';
@@ -734,7 +792,8 @@ function addFileRecord(name,blob,lines,err){
     rec.meta.subjectKey=normSubject(rec.meta.subject);
     if(rec.meta.isAnswer){rec.meta.answers=parseAnswers(plain);}
     else{
-      const qs=splitQuestions(lines);rec.meta.expectMC=expectedMC(plain);
+      let qs=splitQuestions(lines);rec.meta.expectMC=expectedMC(plain);
+      if(/\.pdf$/i.test(name)&&!qs.some(q=>q.type==='測驗')){const lq=layoutMC(LAST_LAYOUT,pm,qs.length?/測驗部分|選擇題部分|^[乙丙][、．]/:null);if(lq.length)qs=qs.filter(q=>q.type==='申論'&&q.section&&!/測驗/.test(q.section)).concat(lq);}
       if(!qs.length)rec.err=rec.err||'找不到題號（一、二、…或 1、2、…），未切分題目';
       else if(rec.dup===qs.length)rec.err='題目與已匯入的考卷完全相同，未重複加入';
       for(const q of qs){
@@ -798,9 +857,10 @@ function parseAnswers(lines){
   const nums=[],ans=[];
   for(const raw of lines){
     const l=clean(raw).trim();
+    if(/^備\s*註/.test(l))continue;
     const nm=[...l.matchAll(/第\s*(\d{1,3})\s*題/g)].map(m=>+m[1]);
     if(nm.length){nums.push(...nm);continue;}
-    if(/^題\s*號/.test(l)){nums.push(...(l.match(/\d{1,3}/g)||[]).map(Number));continue;}
+    if(/^題\s*[號序]/.test(l)){nums.push(...(l.match(/\d{1,3}/g)||[]).map(Number));continue;}
     const am=l.match(/^答\s*案\s*[：:]?\s*(.*)$/);
     if(am){let toks=am[1].split(/\s+/).filter(Boolean);
       if(toks.length===1&&/^[A-DＡ-Ｄ#＃]{2,}$/.test(toks[0]))toks=[...toks[0]];
