@@ -297,7 +297,7 @@ const CATS=[
 const STRICT=new Set(['工具']); /* 必須在題幹出現直接關鍵字才歸入 */
 const CAT_NAMES=CATS.map(c=>c[0]);
 /* 一般科目：依科目直接歸類 */
-const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查','法學緒論','警察法規'];
+const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查','法學知識','警察法規'];
 const ALL_CATS=CAT_NAMES.concat(GEN_CATS);
 /* ===== 科目 ===== */
 const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
@@ -346,8 +346,7 @@ function genCat(q){
   if(q.subject==='警察情境')return ['情境'];
   if(q.subject==='犯罪偵查')return ['犯罪偵查'];
   if(q.subject==='警察法規（99年前）')return ['警察法規'];
-  if(q.subject==='法學知識與英文（99年前）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;if(lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text))return ['英文'];
-    return [/憲法|大法官|釋字|總統|副總統|立法院|行政院|司法院|考試院|監察院|國民大會|增修條文|基本權|人民之?(?:自由|權利)|憲政|彈劾|覆議|不信任案|公民投票|地方自治|平等權|參政權/.test(t)?'憲法':'法學緒論'];}
+  if(q.subject==='法學知識與英文（99年前）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
   if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
   return null;
 }
@@ -357,14 +356,15 @@ const S={ma:{},files:[],questions:[],overrides:{},subjOv:{},stats:{},prac:{res:{
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 清除 PDF 字型私有區的怪符號（如 ）與零寬字元 */
-const clean=s=>String(s??'').replace(/[\uE000-\uF8FF\uFFFD\u200B-\u200F\u2028\u2029\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[ \t\u3000]{2,}/g,' ').replace(/^[ \t\u3000]+|[ \t\u3000]+$/gm,'');
+/* NFC：把 CJK 相容表意字（如 U+F9D1「六」、U+FA22「諸」）轉成標準字，否則題號與關鍵字比對會失敗 */
+const clean=s=>String(s??'').normalize('NFC').replace(/[\uE000-\uF8FF\uFFFD\u200B-\u200F\u2028\u2029\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[ \t\u3000]{2,}/g,' ').replace(/^[ \t\u3000]+|[ \t\u3000]+$/gm,'');
 /* PDF 以私有區字元（PUA）繪製選項代號 (A)(B)(C)(D)：找出連續碼位的 PUA 字元依序還原為 A、B、C、D，其餘 PUA 符號刪除 */
 const PUA=/[\uE000-\uF8FF]/g;
 /* 私用區字元（PUA）：考選部 PDF 以造字字型（EUDC）印出選項標記、題號與注意事項編號。
    1) 先用已知的考選部造字碼位對照表（各年度一致）：
       U+E18C–E191 → (A)–(F)；U+E0C6 起 → 題號 1、2、3…；U+E129 起 → (一)(二)(三)…
    2) 對照表沒有的字元，再依出現規律推測：出現多次、長度 2–6 的連續碼位是選項標記；每字只出現一次的是題號。 */
-const MOEX_PUA=c=>c>=0xE18C&&c<=0xE191?'ABCDEF'[c-0xE18C]:c>=0xE0C6&&c<0xE0C6+150?'#'+(c-0xE0C6+1):c>=0xE129&&c<0xE129+10?'~'+'一二三四五六七八九十'[c-0xE129]:null;
+const MOEX_PUA=c=>c>=0xE18C&&c<=0xE191?'ABCDEF'[c-0xE18C]:c>=0xE129&&c<0xE129+10?'~'+'一二三四五六七八九十'[c-0xE129]:c>=0xE0C6&&c<0xE129?'#'+(c-0xE0C6+1):null;
 function puaMap(text){
   const all=String(text).match(PUA)||[];
   const cnt=new Map();for(const ch of all)cnt.set(ch,(cnt.get(ch)||0)+1);
@@ -562,8 +562,18 @@ async function getBlob(f){const {data,error}=await SB.storage.from('exams').down
 
 /* ===== 解析 ===== */
 function decodeName(bytes){try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){try{return new TextDecoder('big5').decode(bytes);}catch(e2){return Array.from(bytes,b=>String.fromCharCode(b)).join('');}}}
+/* pdf.js 的中文字型對照檔（CMap）。考選部 PDF 多用未內嵌的細明體，少了對照檔會大量漏字，
+   所以依序測試幾個 CDN，用第一個能下載的。 */
+let PDF_BASE=null;
+async function pdfAssets(){
+  if(PDF_BASE)return PDF_BASE;
+  const cands=['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/','https://unpkg.com/pdfjs-dist@3.11.174/','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'];
+  for(const b of cands){try{const r=await fetch(b+'cmaps/Adobe-CNS1-UCS2.bcmap');if(r.ok&&(await r.arrayBuffer()).byteLength>1000){PDF_BASE=b;return b;}}catch(e){}}
+  toast('無法下載中文字型對照檔，PDF 可能漏字，請檢查網路後重新整理');PDF_BASE=cands[0];return PDF_BASE;
+}
 async function pdfLines(buf){
-  const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'}).promise;
+  const base=await pdfAssets();
+  const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;
   const lines=[];
   for(let p=1;p<=pdf.numPages;p++){
     const page=await pdf.getPage(p);const tc=await page.getTextContent();
@@ -678,7 +688,7 @@ function splitQuestions0(lines){
     // 題組／閱讀測驗／克漏字：「請依下文回答第 45 題至第 49 題」「Questions 45-49」
     const pg=l.match(/第\s*(\d{1,3})\s*題\s*(?:至|到|~|～|－|-|—|–)\s*第?\s*(\d{1,3})\s*題/)||l.match(/questions?\s*(?:No\.?\s*)?(\d{1,3})\s*(?:-|–|—|~|to|through|and)\s*(\d{1,3})/i);
     if(pg&&started&&+pg[1]===expN&&+pg[2]>+pg[1]&&+pg[2]-+pg[1]<15&&/回答|題組|閱讀|下文|短文|文章|下列|passage|answer|based|read|following/i.test(l)){
-      pas={from:+pg[1],to:+pg[2],head:l.replace(/[：:]\s*$/,'').replace(/[：:].*$/,''),lines:[],open:true};const tail=l.replace(/^.*?題\s*[：:]\s*/,'');if(tail&&tail!==l)pas.lines.push(tail);cur=null;continue;}
+      pas={from:+pg[1],to:+pg[2],head:l.replace(/[：:]\s*$/,'').replace(/[：:].*$/,''),lines:[],open:true};if(cur&&cur.tail&&cur.tail.length){pas.lines.push(...cur.tail);cur.text=cur.base;cur.tail=null;cur.base=null;}const tail=l.replace(/^.*?題\s*[：:]\s*/,'');if(tail&&tail!==l)pas.lines.push(tail);cur=null;continue;}
     let mm=l.match(/^([一二三四五六七八九十]{1,3})\s*[、．.]\s*(.*)$/);
     // 申論題內的條列（如公文題附的「一、二、三…」資料）：從「一、」重新起算時視為題目內容，不是新題
     if(mm&&cur&&cur.type==='申論'){const n=cnNum(mm[1]);
@@ -697,9 +707,12 @@ function splitQuestions0(lines){
     if(!started)continue;
     if(isRepeatHead(l))continue;
     if(pas&&pas.open){pas.lines.push(l);continue;}
-    if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);cur.text+=(br?'\n':(/[A-Za-z0-9,.)]$/.test(cur.text)&&/^[A-Za-z(]/.test(l)?' ':''))+l;}
+    if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);
+      // 記錄選項之後多出來的文字（可能是下一個題組的文章，題組說明寫在文章後面時要搬過去）
+      if(cur.type==='測驗'){if(/[(（][A-DＡ-Ｄ][)）]/.test(l)){cur.base=null;cur.tail=null;}else if(/[(（][A-DＡ-Ｄ][)）]/.test(cur.text)){if(cur.base==null){cur.base=cur.text;cur.tail=[];}cur.tail.push(l);}}
+      cur.text+=(br?'\n':(/[A-Za-z0-9,.)]$/.test(cur.text)&&/^[A-Za-z(]/.test(l)?' ':''))+l;}
   }
-  for(const q of qs){q.text=q.text.replace(/\n(?=[(（][A-DＡ-Ｄ][)）])/g,'\n').trim();}
+  for(const q of qs){delete q.base;delete q.tail;q.text=q.text.replace(/\n(?=[(（][A-DＡ-Ｄ][)）])/g,'\n').trim();}
   for(const q of qs){if(!q.pas)continue;const P=q.pas;
     if(!P.txt){let t='';for(const l of P.lines)t+=(t&&/[A-Za-z0-9,.;:'"’”)\]-]$/.test(t)&&/^[A-Za-z0-9(“"'‘_]/.test(l)?' ':'')+l;
       for(let n=P.from;n<=P.to;n++)t=t.replace(new RegExp('(^|[\\s(（])(?:____\\s*)?'+n+'(?:\\s*____)?(?=[\\s.,;:!?)）]|$)','g'),'$1__'+n+'__');
@@ -942,7 +955,7 @@ function setInfo(){
   if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
-  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學緒論'||r.k==='警察法規'?'（99 年前舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年前的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年前舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年前的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
