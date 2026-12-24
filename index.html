@@ -304,8 +304,25 @@ const CATS=[
 const STRICT=new Set(['工具']); /* 必須在題幹出現直接關鍵字才歸入 */
 const CAT_NAMES=CATS.map(c=>c[0]);
 /* 一般科目：依科目直接歸類 */
-const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查','法學知識','警察法規'];
-const ALL_CATS=CAT_NAMES.concat(GEN_CATS);
+const GEN_CATS=['英文','憲法','國文','犯罪偵查','法學知識'];
+/* 警察情境與警察法規（99年）的類科：依關鍵字判斷，比不到關鍵字的歸「綜合類」 */
+const POL_SUBJ=new Set(['警察情境','警察法規（99年）']);
+const POL_KW={
+  '綜合類':['勤務指揮中心','勤指中心','指揮中心','勤務指管','指管','狀況處置','110','報案電話','提審','提審法','解交','受理提審','逮捕拘禁','告知本人及其指定之親友'],
+  '行政類':['值班','巡邏','守望','備勤','遺失物','拾得物','拾得','外出','住居安全','住宅安全','居家安全','E化','e化','e化平台','E化平台','M-Police','M-police','電子閘門','勤區查察','家戶訪查','戶口查察','治安顧慮人口','臨檢','盤查','攔停','查證身分','警察職權行使法','違警','社會秩序維護法','社維法','警察勤務條例','勤務分配','警察法','行政執行','即時強制','管束','行政罰','違反社會秩序','怠金','代履行','直接強制','間接強制','警械','警械使用條例'],
+  '刑事類':['刑案現場','現場處理','現場封鎖','報案受理','受理報案','報案三聯單','重要刑案','重大刑案','偵訊','詢問筆錄','調查筆錄','筆錄','強制處分','拘提','逮捕','現行犯','通緝','搜索','扣押','羈押','鑑定留置','警察偵查犯罪手冊','偵查犯罪手冊','刑事鑑識手冊','鑑識手冊','偵查不公開','證物','跡證','刑事訴訟法','移送','解送','犯罪嫌疑人','緩起訴','告訴乃論'],
+  '防治類':['家庭暴力','家暴','保護令','相對人','被害人保護','性侵害','性交易','性剝削','兒少性剝削','性騷擾','跟蹤騷擾','跟騷','兒童','少年','高風險家庭','兒少保護','兒童及少年','少年事件','虞犯','目睹','通報','社工','防治'],
+  '交通類':['交通事故','道路交通事故','事故處理','肇事','車禍','A1類','A2類','A3類','違規','舉發','取締','酒後駕車','酒駕','酒測','呼氣','吐氣','酒精濃度','交通整理','交通指揮','道路交通管理處罰條例','道交條例','測速','闖紅燈','超速','駕駛人','機車','汽車','行車','號誌','拖吊','移置保管'],
+  '保安類':['聚眾','群眾','聚眾活動','特種勤務','警衛','安全維護','特勤','選舉','投開票','集會遊行','集會','遊行','陳情','抗議','封鎖線','驅離','強制驅散','警戒','維安','元首']
+};
+const POL_CATS=Object.keys(POL_KW);
+function polCat(q){
+  const t=qtext(q).replace(/\s/g,'');const sc=POL_CATS.map(c=>({c,n:POL_KW[c].reduce((a,k)=>a+(t.includes(k.replace(/\s/g,''))?(k.length>=3?2:1):0),0)}));
+  const mx=Math.max(...sc.map(x=>x.n));if(mx<=0)return {cats:['綜合類'],hits:[]};
+  const cats=sc.filter(x=>x.n===mx||x.n>=mx*0.8&&x.n>=3).map(x=>x.c);
+  return {cats,hits:cats.map(c=>({cat:c,s:POL_KW[c].filter(k=>t.includes(k.replace(/\s/g,''))).slice(0,3),w:[]}))};
+}
+const ALL_CATS=CAT_NAMES.concat(GEN_CATS,POL_CATS);
 /* ===== 科目 ===== */
 const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯罪偵杳','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
   /* 99 年以前的舊制考科（刑事化學、犯罪偵查、國文與新制同名，直接併入） */
@@ -352,9 +369,7 @@ function classify(text,type){
 }
 function genCat(q){
   if(q.subject==='國文')return ['國文'];
-  if(q.subject==='警察情境')return ['情境'];
   if(q.subject==='犯罪偵查')return ['犯罪偵查'];
-  if(q.subject==='警察法規（99年）')return ['警察法規'];
   if(q.subject==='中華民國憲法（99年）')return ['憲法'];
   if(q.subject==='法學知識與英文（99年）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
   if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
@@ -959,7 +974,8 @@ function recompute(){
     const hit=CLS_CACHE.get(q.qid);if(hit&&hit.k===key){CLS.set(q.qid,hit.v);continue;}
     const ov=ovr&&ovr.filter(c=>ALL_CATS.includes(c));
     const g=genCat(q);let v;
-    if(g)v=ov&&ov.length&&q.subject==='英文&憲法'?{mode:'manual',cats:ov,hits:[],gen:true}:{mode:'subject',cats:g,hits:[],gen:true};
+    if(POL_SUBJ.has(q.subject)){const pc=polCat(q);v=ov&&ov.length?{mode:'manual',cats:ov,hits:pc.hits,pol:true}:{mode:'auto',cats:pc.cats,hits:pc.hits,pol:true};}
+    else if(g)v=ov&&ov.length&&q.subject==='英文&憲法'?{mode:'manual',cats:ov,hits:[],gen:true}:{mode:'subject',cats:g,hits:[],gen:true};
     else if(!CLASSIFY_SUBJ.has(q.subject))v={mode:'skip',cats:[],hits:[]};
     else{const c=classify(qtext(q),q.type);v=ov&&ov.length?{mode:'manual',cats:ov,hits:c.hits}:c;}
     CLS_CACHE.set(q.qid,{k:key,v});CLS.set(q.qid,v);
@@ -995,6 +1011,7 @@ function renderSide(){
   }
   h+=sec('subj','科目',x,g.size);
   h+=sec('fcat','鑑識類科',CAT_NAMES.map(catBtn).join(''),CAT_NAMES.length);
+  h+=sec('pcat','警察情境・警察法規類科',POL_CATS.map(catBtn).join(''),POL_CATS.length);
   h+=sec('gcat','一般科目類科',GEN_CATS.map(catBtn).join(''),GEN_CATS.length);
   x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
   x+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(y=>S.mine&&S.mine.has(y.id)).length)+'</span></button>';
@@ -1085,7 +1102,7 @@ function setInfo(){
   if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
-  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=POL_CATS.includes(r.k)?'警察情境、警察法規（99年）的題目依關鍵字分類，比對不到的歸「綜合類」；管理者可手動調整':GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
@@ -1189,7 +1206,7 @@ function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="s
 const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
 function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
 function edHTML(q,open){
-  const c=CLS.get(q.qid),opts=q.subject==='英文&憲法'?['英文','憲法']:CAT_NAMES,sel=new Set(c.mode==='none'?[]:c.cats);
+  const c=CLS.get(q.qid),opts=q.subject==='英文&憲法'?['英文','憲法']:POL_SUBJ.has(q.subject)?POL_CATS:CAT_NAMES,sel=new Set(c.mode==='none'?[]:c.cats);
   return '<div class="ed'+(open?'':' hidden')+'"><div class="chips">'+opts.map(n=>'<button class="chip'+(sel.has(n)?' on':'')+'" data-c="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div><div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm primary" data-save>儲存</button>'+(c.mode==='manual'?'<button class="btn sm" data-reset>還原自動分類</button>':'')+'</div></div>';
 }
 function kwHTML(q){const c=CLS.get(q.qid);if(c.gen||c.mode==='skip'||!ME.is_admin)return '';return '<span class="kw">命中：'+(c.hits&&c.hits.length?c.hits.slice(0,4).map(h=>esc(h.cat)+'（'+esc(h.s.concat(h.w).slice(0,3).join('、'))+'）').join('；'):'無')+'</span>';}
@@ -1433,6 +1450,8 @@ function vStats(m){
   let h='<h2 class="pg">匿名統計</h2>'+ybox;
   const cc=CAT_NAMES.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
   if(cc.length)h+='<h3 class="sh">鑑識類科</h3><div class="sgrid">'+cc.map(c=>tile(c)).join('')+'</div>';
+  const pcs=POL_CATS.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
+  if(pcs.length)h+='<h3 class="sh">警察情境・警察法規類科</h3><div class="sgrid">'+pcs.map(c=>tile(c)).join('')+'</div>';
   const gc=GEN_CATS.filter(c=>S.questions.some(q=>CLS.get(q.qid).cats.includes(c)));
   if(gc.length)h+='<h3 class="sh">一般科目類科</h3><div class="sgrid">'+gc.map(c=>tile(c)).join('')+'</div>';
   const subs=SUBJ_NAMES.filter(k=>S.questions.some(q=>q.subject===k));
