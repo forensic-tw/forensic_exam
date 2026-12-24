@@ -408,11 +408,13 @@ function puaMap(text){
   if(mk)mk.forEach((c,i)=>m.set(String.fromCharCode(c),'ABCDEF'[i]));
   else if(!hasMk&&rest.length>=3&&rest.length<=5&&!runs.some(r=>r.length>5)){let i=0;for(const ch of all)if(rest.includes(ch)&&!m.has(ch))m.set(ch,'ABCDE'[i++]);return m;}
   for(const r of runs){if(r===mk||r.length<4)continue;const cs=r.map(C);if(Math.max(...cs)<=2&&cs.filter(x=>x===1).length>=r.length*0.7)r.forEach((c,i)=>m.set(String.fromCharCode(c),'#'+(i+1)));}
+  // 其餘重複出現的連續造字（如組合選項用的 ①②③④）→ 圈號
+  for(const r of runs){if(r===mk||r.length<2||r.length>10||r.some(c=>m.has(String.fromCharCode(c))))continue;if(Math.min(...r.map(C))>=2)r.forEach((c,i)=>m.set(String.fromCharCode(c),'@'+(i+1)));}
   return m;
 }
 function fixMarkers(text,map){
   text=String(text??'');const m=map||puaMap(text);if(!m)return text;
-  return text.replace(PUA,ch=>{const v=m.get(ch);if(!v)return '';return v[0]==='#'?v.slice(1)+' ':v[0]==='~'?'('+v.slice(1)+')':'('+v+')';});
+  return text.replace(PUA,ch=>{const v=m.get(ch);if(!v)return '';return v[0]==='#'?v.slice(1)+' ':v[0]==='~'?'('+v.slice(1)+')':v[0]==='@'?String.fromCharCode(0x2460+ +v.slice(1)-1):'('+v+')';});
 }
 const circ=t=>t.replace(/○\s?([1-9]|1[0-9]|20)(?![0-9])\s?/g,(m,n)=>String.fromCharCode(0x2460+ +n-1));
 const qtext=q=>circ(clean(fixMarkers(q.text)));
@@ -615,14 +617,65 @@ async function pdfAssets(){
   for(const b of cands){try{const r=await fetch(b+'cmaps/Adobe-CNS1-UCS2.bcmap');if(r.ok&&(await r.arrayBuffer()).byteLength>1000){PDF_BASE=b;return b;}}catch(e){}}
   toast('無法下載中文字型對照檔，PDF 可能漏字，請檢查網路後重新整理');PDF_BASE=cands[0];return PDF_BASE;
 }
+/* ===== 亂碼修復：舊考卷（約 99 年以前）的字型沒有文字對照表，抽出來的是字型內部的字形編號，看起來是亂碼。
+   這些字型（細明體、標楷體的 Big5 版本）字形依 Big5 碼的順序排列，只差一個固定位移。
+   對每個字型試不同位移，選「解出最多常用字」的那一個，再把文字換回正確的中文。 ===== */
+let BIG5_SEQ=null;
+function big5Seq(){
+  if(BIG5_SEQ)return BIG5_SEQ;
+  const dec=new TextDecoder('big5'),out=[];
+  for(let lead=0xA1;lead<=0xF9;lead++)for(let t=0;t<157;t++){
+    const trail=t<63?0x40+t:0xA1+(t-63);
+    if(lead===0xA3&&trail>=0xC0)continue; // A3C0–A3FE 未使用，字型裡沒有這段字形
+    const ch=dec.decode(new Uint8Array([lead,trail]));out.push(ch.length===1&&ch!=='\uFFFD'?ch:'');}
+  return BIG5_SEQ=out;
+}
+const COMMON_ZH=new Set('的一是不了人在有我他這中大來上國個到說們為子和你地出道也時年得就那要下以生會自著去之過家學對可她裡後小麼心多天而能好都然沒日於起還發成事只作當想看文無開手十用主行方又如前所本見經頭面公同三已老從動兩長知民樣現分將外但身些與高意進把法此實回二理美點月明其種聲全工己話兒者向情部正名定女問力機給等幾很業最間新什打便位因重被走電四第門相次東政海口使教西再平真聽世氣信北少關並內加化由卻代軍產入先山五太水萬市眼體別處總才場師書比住員九性通目報立馬命張活難神數件安表原車白應路期叫死常提感金何更反合放做系計或司利受光王果親界及今京務制解各任至清物台記邊共戰接它許八特望直服林題建南度統色字請交讓認算論百義科元社術結六功指思非流每管夫連資隊跟帶花快條院變聯言權往展該領傳近留紅治決周保達辦運武半候七必城父強步完深區即求品士轉量空甚眾技程告語基派滿式息寫識極令德收錢未持取設始版雙歷越史商千片容研像找友站廣改議形委早房音際則首單據導影失拿網似專若兵誰校讀志觀爭究包組造落視濟離坐集編拉且隨格盡講布殺怕母調局根曾準團段終級克精官示冷警察犯罪偵查證鑑識刑列述錯誤依規定試考人員選擇答案項列敘'.split(''));
+const GARBLE=/[\u0250-\u1FFF\u2C00-\u2DFF\uA640-\uA8FF]/;
+function fixGarbled(items,cache,streams){
+  const by=new Map();
+  for(const it of items){if(!it.str)continue;const f=it.fontName;if(!by.has(f))by.set(f,{n:0,g:0,codes:new Map()});const b=by.get(f);
+    for(const ch of it.str){const c=ch.codePointAt(0);if(c>0x7F){b.n++;if(GARBLE.test(ch))b.g++;}b.codes.set(c,(b.codes.get(c)||0)+1);}}
+  for(const [f,b] of by){
+    if(cache.has(f))continue;
+    if(b.n<3||b.g<b.n*0.5){cache.set(f,null);continue;}
+    const seq=big5Seq();let best=0,bo=0,tot=0;for(const v of b.codes.values())tot+=v;
+    for(let off=0;off<=4000;off++){let sc=0;for(const [c,v] of b.codes){const i=c-off;if(i>=0&&i<seq.length&&COMMON_ZH.has(seq[i]))sc+=v;}if(sc>best){best=sc;bo=off;}}
+    if(tot>=30&&best>=tot*0.3)cache.set(f,{off:bo});
+    else cache.set(f,null);
+  }
+  // 造字字型（選項標記、圈號等）：只在同一份文件已確認有亂碼字型時才處理；字元都落在拉丁擴充等非中文區，且種類不多
+  if([...cache.values()].some(v=>v&&v.off!=null))for(const [f,b] of by){const cur=cache.get(f);if(cur&&cur.off!=null)continue;if(cur&&cur.eudc!=null)continue;
+    const ks=[...b.codes.keys()].filter(c=>c>0x20);if(ks.length&&ks.length<=16&&ks.every(c=>c>=0x100&&c<0x3000)){cache.eudcN=(cache.eudcN||0)+1;cache.set(f,{eudc:Math.min(...ks),base:0xE800+cache.eudcN*0x40});}}
+  for(const it of items){const fx=cache.get(it.fontName);if(!fx||!it.str)continue;
+    const seq=big5Seq();let o='';
+    // pdf.js 會把看起來像希伯來文、阿拉伯文的亂碼依「由右到左」重新排列，順序被打亂；
+    // 改用繪製指令中的原始字形順序（同一字型依序取用相同數量的字）
+    let src=it.str;const q=streams&&streams.get(it.fontName);
+    if(q){const chs=[...it.str].filter(ch=>ch.trim()),need=chs.length,a=chs.slice().sort().join('');
+      // 依序比對；對不上時往後找（最多 400 字）同樣一組字的位置，避免一處錯位影響後面
+      for(let k=0;k<=400&&q.pos+k+need<=q.buf.length;k++){const got=q.buf.slice(q.pos+k,q.pos+k+need);if(got.slice().sort().join('')===a){src=got.join('');q.pos+=k+need;break;}}}
+    for(const ch of src){const c=ch.codePointAt(0);
+      if(fx.eudc!=null){o+=c>0x20?String.fromCharCode(fx.base+(c-fx.eudc)):ch;continue;}
+      if(c<0x80){o+=' ';continue;}
+      const i=c-fx.off;o+=i>=0&&i<seq.length&&seq[i]?seq[i]:'';}
+    it.str=o;}
+  return items;
+}
 async function pdfLines(buf,opt){
-  opt=opt||{};
+  opt=opt||{};const FIX=new Map();
   const base=await pdfAssets();
   const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;
   const lines=[];LAST_LAYOUT=[];
   for(let p=1;p<=pdf.numPages;p++){
     const page=await pdf.getPage(p);const tc=await page.getTextContent();
-    const items=tc.items;
+    let streams=null;
+    if(tc.items.some(it=>GARBLE.test(it.str||''))){try{const ol=await page.getOperatorList(),O=pdfjsLib.OPS;streams=new Map();let font=null;
+      for(let i=0;i<ol.fnArray.length;i++){const f=ol.fnArray[i],a=ol.argsArray[i];if(f===O.setFont)font=a[0];
+        else if(f===O.showText||f===O.showSpacedText||f===O.nextLineShowText||f===O.nextLineSetSpacingShowText){const gl=f===O.nextLineSetSpacingShowText?a[2]:a[0];if(!Array.isArray(gl))continue;
+          if(!streams.has(font))streams.set(font,{buf:[],pos:0});const q=streams.get(font).buf;for(const g of gl){if(g&&typeof g==='object'&&g.unicode&&g.unicode.trim())q.push(g.unicode);}}}
+    }catch(e){streams=null;}}
+    const items=fixGarbled(tc.items,FIX,streams);
     const rows=[];
     for(const it of items){
       if(!it.str||!it.str.trim()&&!it.str.length)continue;
@@ -794,7 +847,7 @@ function splitQuestions0(lines){
   const qs=[];let cur=null,section='',expCN=1,expN=1,started=false,pas=null,sub=0;
   /* 數字＋單位開頭的句子（如「24 小時內」「第 8 條」「15 分」）不是題號；
      但「69 分析歹徒…」「3 年齡…」「5 元素…」這類單位字其實是詞的開頭，仍算題號 */
-  const UNIT=/^\d+\s*(分(?!析|別|子|類|配|布|泌|工|局|數|離|辨|解|裂|成|開|享|段|組|散|署|隊|裝|攤|居|化|手|身|割|光|批|期|量|鐘)|小時|年(?!齡|紀|輕|代|級|老|長|幼|資|度報)|月(?!球|台|光|經)|日(?!本|記|常|期|間|夜|誌|光)|頁(?!面)|%|％|條(?!件|例|碼|文)|項(?!目)|款|萬|元(?!素|件|兇|首|宵|旦|朝)|億|歲(?!月)|公(?:尺|分|斤|里|克|頃)|焦耳|cm|mm|kg|km)/i;
+  const UNIT=/^\d+\s*(分(?!析|別|子|類|配|布|泌|工|局|數|離|辨|解|裂|成|開|享|段|組|散|署|隊|裝|攤|居|化|手|身|割|光|批|期|量|鐘|駐|會|屬|擔|攤|贓|權|際|發|送)|小時|年(?!齡|紀|輕|代|級|老|長|幼|資|度報)|月(?!球|台|光|經)|日(?!本|記|常|期|間|夜|誌|光)|頁(?!面)|%|％|條(?!件|例|碼|文)|項(?!目)|款|萬|元(?!素|件|兇|首|宵|旦|朝)|億|歲(?!月)|公(?:尺|分|斤|里|克|頃)|焦耳|cm|mm|kg|km)/i;
   const isNote=l=>/^※|注意|不必抄題|作答|計算器|本試題|本科目|鋼筆|原子筆|鉛筆|試卷|試卡|答案卡|座號|考試時間|^等\s*別|^類\s*科|^科\s*目/.test(l);
   for(let raw of lines){
     const l=raw.trim(); if(!l||NOISE.test(l))continue;
