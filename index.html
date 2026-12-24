@@ -297,14 +297,20 @@ const CATS=[
 const STRICT=new Set(['工具']); /* 必須在題幹出現直接關鍵字才歸入 */
 const CAT_NAMES=CATS.map(c=>c[0]);
 /* 一般科目：依科目直接歸類 */
-const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查'];
+const GEN_CATS=['英文','憲法','國文','情境','犯罪偵查','法學緒論','警察法規'];
 const ALL_CATS=CAT_NAMES.concat(GEN_CATS);
 /* ===== 科目 ===== */
-const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']]];
+const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
+  /* 99 年以前的舊制考科（刑事化學、犯罪偵查、國文與新制同名，直接併入） */
+  ['刑事鑑識（99年前）',['刑事鑑識']],['現場與證物處理（99年前）',['現場與證物處理','現場與證物']],['法學知識與英文（99年前）',['法學知識與英文','法學知識']],['警察法規（99年前）',['警察法規']]];
+const OLD_SUBJ=new Set(['刑事鑑識（99年前）','現場與證物處理（99年前）','法學知識與英文（99年前）','警察法規（99年前）']);
+/* 比對順序：舊制科目名稱較長且會包含新制別名（如「法學知識與英文（包括中華民國憲法…）」），需先比對；
+   但新制「警察情境實務（包括警察法規…）」要比「警察法規」先比對 */
+const SUBJ_MATCH=(()=>{const by=Object.fromEntries(SUBJECTS);const first=['警察情境','刑事鑑識（99年前）','現場與證物處理（99年前）','法學知識與英文（99年前）','警察法規（99年前）'];return first.map(n=>[n,by[n]]).concat(SUBJECTS.filter(x=>!first.includes(x[0])));})();
 const SUBJ_NAMES=SUBJECTS.map(x=>x[0]),UNSUB='未歸類科目';
-const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物']);
+const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物','刑事鑑識（99年前）','現場與證物處理（99年前）']);
 const SUBJ_RENAME={'犯偵':'犯罪偵查'};
-function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'');for(const [n,al] of SUBJECTS)if(al.some(a=>c.includes(a)))return n;}return null;}
+function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(al.some(a=>c.includes(a)))return n;}return null;}
 function subjOf(f){if(!f)return UNSUB;const ov=S.subjOv[f.id];if(ov)return SUBJ_RENAME[ov]||ov;const m=f.meta||{};const hl=(f.head||'').split('\n');const sl=hl.flatMap((l,i)=>/科\s*目/.test(l)?[l,hl[i+1]||'']:[]).join(' ');return canonSubject(m.subject,sl,f.head,baseName(f.name))||UNSUB;}
 
 function mkRe(k){const e=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return /^[A-Za-z0-9 .\/\-]+$/.test(k)?new RegExp('(?<![A-Za-z0-9])'+e+'(?![A-Za-z])','i'):new RegExp(e);}
@@ -339,6 +345,9 @@ function genCat(q){
   if(q.subject==='國文')return ['國文'];
   if(q.subject==='警察情境')return ['情境'];
   if(q.subject==='犯罪偵查')return ['犯罪偵查'];
+  if(q.subject==='警察法規（99年前）')return ['警察法規'];
+  if(q.subject==='法學知識與英文（99年前）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;if(lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text))return ['英文'];
+    return [/憲法|大法官|釋字|總統|副總統|立法院|行政院|司法院|考試院|監察院|國民大會|增修條文|基本權|人民之?(?:自由|權利)|憲政|彈劾|覆議|不信任案|公民投票|地方自治|平等權|參政權/.test(t)?'憲法':'法學緒論'];}
   if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
   return null;
 }
@@ -619,7 +628,7 @@ function parseMeta(lines,name){
   const k=head.match(/類\s*科(?:\s*名\s*稱)?\s*[：:]\s*([^\n]+)/); m.kind=k?k[1].replace(/科\s*目.*$/,'').trim():'';
   const g=head.match(/等\s*別\s*[：:]\s*([^\n]+)/); m.grade=g?g[1].replace(/類\s*科.*$/,'').trim():'';
   const ei=lines.slice(0,6).findIndex(l=>/考試/.test(l)&&!/時間|作答/.test(l));let e=ei>=0?lines[ei]:'';if(e&&!/試題$/.test(e)&&lines[ei+1]&&/試題$/.test(lines[ei+1]))e+=lines[ei+1];m.exam=e.replace(/\s+/g,'').replace(/試題$/,'');
-  m.isAnswer=/標準答案|測驗式試題答案|更正答案|答案更正/.test(head);
+  m.isAnswer=/標準答案|測驗式試題答案|更正答案|答案更正/.test(head)||/(?:^|[_\-])(?:ANS|MOD)[a-z]?\d*(?:[_\-.]|$)/i.test(name.replace(/^.*\//,''));
   if(!m.subject){const base=name.replace(/^.*\//,'').replace(/\.[^.]+$/,'');m.subject=base.replace(/^\d+[_\-\s]*/,'').replace(/[_\-]?(試題|答案|標準答案)$/,'')||base;m.subjectGuess=true;}
   return m;
 }
@@ -849,7 +858,7 @@ function renderSide(){
     x+='</div></details>';
   }
   h+=sec('subj','科目',x,g.size);
-  h+=sec('fcat','鑑識類科（物理・化學・生物）',CAT_NAMES.map(catBtn).join(''),CAT_NAMES.length);
+  h+=sec('fcat','鑑識類科',CAT_NAMES.map(catBtn).join(''),CAT_NAMES.length);
   h+=sec('gcat','一般科目類科',GEN_CATS.map(catBtn).join(''),GEN_CATS.length);
   x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
   x+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(y=>S.mine&&S.mine.has(y.id)).length)+'</span></button>';
@@ -933,7 +942,7 @@ function setInfo(){
   if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
-  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類':'僅物理鑑識、刑事化學、刑事生物三科的題目依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學緒論'||r.k==='警察法規'?'（99 年前舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年前的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
