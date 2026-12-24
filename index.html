@@ -367,7 +367,8 @@ function fixMarkers(text,map){
   text=String(text??'');const m=map||puaMap(text);if(!m)return text;
   return text.replace(PUA,ch=>m.has(ch)?'('+m.get(ch)+')':'');
 }
-const qtext=q=>clean(fixMarkers(q.text));
+const circ=t=>t.replace(/○\s?([1-9]|1[0-9]|20)(?![0-9])\s?/g,(m,n)=>String.fromCharCode(0x2460+ +n-1));
+const qtext=q=>circ(clean(fixMarkers(q.text)));
 /* 申論題：小題代號統一為 (一)、(二)… */
 const CNSUB='一二三四五六七八九十';
 function essayText(q){return qtext(q).replace(/[(（]([A-JＡ-Ｊ])[)）]/g,(m,k)=>{const i=(k.charCodeAt(0)>0xFF?k.charCodeAt(0)-0xFEE0:k.charCodeAt(0))-65;return '('+CNSUB[i]+')';}).replace(/（([一二三四五六七八九十])）/g,'($1)');}
@@ -636,7 +637,7 @@ function splitQuestions0(lines){
     if(mm&&cnNum(mm[1])===expCN&&!(!started&&isNote(l))){cur={no:mm[1],type:'申論',section,text:mm[2]};qs.push(cur);expCN++;started=true;continue;}
     const lt=joinDigits(l);
     mm=l.match(/^(\d{1,3})(?:\s+|[.．、]\s*)(\S.*)$/);
-    if(mm&&!(cur&&cur.type==='申論')&&parseInt(mm[1],10)===expN&&!/^\d+\s*(分|小時|年|月|日|頁|%)/.test(lt)&&!(!started&&(isNote(l)||isHeadLine(lt)))){cur={no:mm[1],type:'測驗',section,text:mm[2]};qs.push(cur);expN++;started=true;continue;}
+    if(mm&&!(cur&&cur.type==='申論')&&parseInt(mm[1],10)===expN&&!/^\d+\s*(分|小時|年|月|日|頁|%)/.test(started?l:lt)&&!(!started&&(isNote(l)||isHeadLine(lt)))){cur={no:mm[1],type:'測驗',section,text:mm[2]};qs.push(cur);expN++;started=true;continue;}
     if(!started)continue;
     if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);cur.text+=(br?'\n':(/[A-Za-z0-9,.)]$/.test(cur.text)&&/^[A-Za-z(]/.test(l)?' ':''))+l;}
   }
