@@ -339,7 +339,7 @@ function genCat(q){
   if(q.subject==='國文')return ['國文'];
   if(q.subject==='警察情境')return ['情境'];
   if(q.subject==='犯罪偵查')return ['犯罪偵查'];
-  if(q.subject==='英文&憲法'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
+  if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
   return null;
 }
 
@@ -390,7 +390,7 @@ function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.remove(
 async function sbAll(table,cols,mod){let out=[],from=0;for(;;){let q=SB.from(table).select(cols);if(mod)q=mod(q);q=q.range(from,from+999);const {data,error}=await q;if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000;}return out;}
 async function loadAll(){
   const [files,qs,ov,ma,mats,sas,att]=await Promise.all([
-    sbAll('files','id,name,size,ext,storage_path,meta,head,err,n_questions,subject_override'),
+    sbAll('files','id,name,size,ext,storage_path,meta,head,err,n_questions,subject_override,created_at'),
     sbAll('questions','qid,fid,year,no,type,section,text'),
     sbAll('overrides','qid,cats'),
     sbAll('model_answers','qid,answer,sources,coverage,explain').catch(()=>[]),
@@ -466,7 +466,7 @@ async function uploadRec(rec){
   let r=await SB.from('files').upsert(row);if(r.error)throw new Error('寫入考卷資料失敗：'+r.error.message);
   const qs=S.questions.filter(q=>q.fid===rec.id).map(q=>({qid:q.qid,fid:q.fid,year:q.year,no:q.no,type:q.type,section:q.section,text:q.text}));
   for(let i=0;i<qs.length;i+=500){r=await SB.from('questions').upsert(qs.slice(i,i+500));if(r.error)throw new Error('寫入題目失敗：'+r.error.message);}
-  rec.storage_path=path;delete rec.blob;
+  rec.storage_path=path;rec.created_at=rec.created_at||new Date().toISOString();delete rec.blob;
 }
 /* ===== 依筆記整理的參考答案 ===== */
 const COV={full:['依筆記整理',''],partial:['部分內容筆記未涵蓋','part'],none:['筆記未涵蓋',' none']};
@@ -559,9 +559,19 @@ async function pdfLines(buf){
       if(prevY!==null&&med&&prevY-r.y>med*1.55&&lines.length&&lines[lines.length-1]!==GAP)lines.push(GAP);
       prevY=r.y;
       r.items.sort((a,b)=>a.x-b.x);
-      let s='',end=null;
-      for(const it of r.items){if(end!==null&&it.x-end>it.fs*0.25&&!s.endsWith(' '))s+=' ';s+=it.s;end=it.x+it.w;}
-      s=s.replace(/[\uFFFD\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ').trim(); if(s)lines.push(s);
+      let s='',end=null;const its=r.items;
+      const isMk=t=>/^\s*(?:[\uE000-\uF8FF]|[(（][A-DＡ-Ｄ][)）]|[ⒶⒷⒸⒹ])/.test(t);
+      const BL=' ____ ';
+      for(let i=0;i<its.length;i++){const it=its[i];
+        if(!it.s.trim()){ // 空白字元：寬度很大且後面不是選項標記 → 底線空格（填空題）
+          let j=i+1;while(j<its.length&&!its[j].s.trim())j++;const nx=its[j];
+          if(s.trim()&&it.w>it.fs*2.2&&!(nx&&isMk(nx.s))&&!s.endsWith(BL))s+=BL;else if(s&&!s.endsWith(' '))s+=' ';
+          end=it.x+it.w;continue;}
+        const gap=end===null?0:it.x-end;
+        if(end!==null&&gap>it.fs*2.2&&!isMk(it.s)&&!s.endsWith(BL)&&!s.endsWith(' '))s+=BL;
+        else if(end!==null&&gap>it.fs*0.25&&!s.endsWith(' '))s+=' ';
+        s+=it.s;end=it.x+it.w;}
+      s=s.replace(/[\uFFFD\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ').replace(/(?:\s*____\s*)+$/,m=>/[A-Za-z]$/.test(s.replace(/(?:\s*____\s*)+$/,''))?' ____':'').trim(); if(s)lines.push(s);
     }
   }
   return lines;
@@ -627,21 +637,39 @@ function splitByGap(lines){
   return qs.length>=1&&qs.length<=10?qs:[];
 }
 function splitQuestions0(lines){
-  const qs=[];let cur=null,section='',expCN=1,expN=1,started=false;
+  const qs=[];let cur=null,section='',expCN=1,expN=1,started=false,pas=null;
+  const UNIT=/^\d+\s*(分|小時|年|月|日|頁|%|％|條|項|款|萬|元|億|歲|公(?:尺|分|斤|里|克|頃)|焦耳|cm|mm|kg|km)/i;
   const isNote=l=>/^※|注意|不必抄題|作答|計算器|本試題|本科目|鋼筆|原子筆|鉛筆|試卷|試卡|答案卡|座號|考試時間|^等\s*別|^類\s*科|^科\s*目/.test(l);
   for(let raw of lines){
     const l=raw.trim(); if(!l||NOISE.test(l))continue;
     const sec=l.match(/^([甲乙丙丁])、\s*(.*)$/);
     if(sec&&/申論|測驗|選擇|題/.test(sec[2]||'')){section=sec[1]+'、'+sec[2].replace(/[（(].*$/,'');expCN=1;expN=1;started=true;cur=null;continue;}
+    // 題組／閱讀測驗／克漏字：「請依下文回答第 45 題至第 49 題」「Questions 45-49」
+    const pg=l.match(/第\s*(\d{1,3})\s*題\s*(?:至|到|~|～|－|-|—|–)\s*第?\s*(\d{1,3})\s*題/)||l.match(/questions?\s*(?:No\.?\s*)?(\d{1,3})\s*(?:-|–|—|~|to|through|and)\s*(\d{1,3})/i);
+    if(pg&&started&&+pg[1]===expN&&+pg[2]>+pg[1]&&+pg[2]-+pg[1]<15&&/回答|題組|閱讀|下文|短文|文章|下列|passage|answer|based|read|following/i.test(l)){
+      pas={from:+pg[1],to:+pg[2],head:l.replace(/[：:]\s*$/,'').replace(/[：:].*$/,''),lines:[],open:true};const tail=l.replace(/^.*?題\s*[：:]\s*/,'');if(tail&&tail!==l)pas.lines.push(tail);cur=null;continue;}
     let mm=l.match(/^([一二三四五六七八九十]{1,3})\s*[、．.]\s*(.*)$/);
     if(mm&&cnNum(mm[1])===expCN&&!(!started&&isNote(l))){cur={no:mm[1],type:'申論',section,text:mm[2]};qs.push(cur);expCN++;started=true;continue;}
     const lt=joinDigits(l);
     mm=l.match(/^(\d{1,3})(?:\s+|[.．、]\s*)(\S.*)$/);
-    if(mm&&!(cur&&cur.type==='申論')&&parseInt(mm[1],10)===expN&&!/^\d+\s*(分|小時|年|月|日|頁|%)/.test(started?l:lt)&&!(!started&&(isNote(l)||isHeadLine(lt)))){cur={no:mm[1],type:'測驗',section,text:mm[2]};qs.push(cur);expN++;started=true;continue;}
+    const nn=mm?parseInt(mm[1],10):0;
+    // 克漏字文章中，行首可能是空格編號（如「45 capabilities」），不是題目
+    const inPas=pas&&pas.open&&nn>=pas.from&&nn<=pas.to&&pas.lines.length&&/^(?:____\s*)?[a-z]/.test(mm?mm[2]:'');
+    if(mm&&!inPas&&!(cur&&cur.type==='申論')&&nn===expN&&!UNIT.test(started?l:lt)&&!(!started&&(isNote(l)||isHeadLine(lt)))){
+      cur={no:mm[1],type:'測驗',section,text:mm[2]};
+      if(pas){if(nn>=pas.from&&nn<=pas.to){cur.pas=pas;pas.open=false;}else pas=null;}
+      qs.push(cur);expN++;started=true;continue;}
     if(!started)continue;
+    if(pas&&pas.open){pas.lines.push(l);continue;}
     if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);cur.text+=(br?'\n':(/[A-Za-z0-9,.)]$/.test(cur.text)&&/^[A-Za-z(]/.test(l)?' ':''))+l;}
   }
   for(const q of qs){q.text=q.text.replace(/\n(?=[(（][A-DＡ-Ｄ][)）])/g,'\n').trim();}
+  for(const q of qs){if(!q.pas)continue;const P=q.pas;
+    if(!P.txt){let t='';for(const l of P.lines)t+=(t&&/[A-Za-z0-9,.;:'"’”)\]-]$/.test(t)&&/^[A-Za-z0-9(“"'‘_]/.test(l)?' ':'')+l;
+      for(let n=P.from;n<=P.to;n++)t=t.replace(new RegExp('(^|[\\s(（])(?:____\\s*)?'+n+'(?:\\s*____)?(?=[\\s.,;:!?)）]|$)','g'),'$1__'+n+'__');
+      P.txt=t.trim();}
+    q.text='【題組：第 '+P.from+'–'+P.to+' 題】'+(P.txt?'\n'+P.txt:'')+'\n\n'+(q.text?'第 '+q.no+' 題：'+q.text:'第 '+q.no+' 題');
+    delete q.pas;}
   return qs;
 }
 function addFileRecord(name,blob,lines,err){
@@ -1095,8 +1123,8 @@ function submitDialog(q,body,c){
 
 function vFiles(m){
   setTimeout(()=>{const b=$('#expq');if(b)b.onclick=exportQuestions;const r=$('#rpa');if(r)r.onclick=()=>{if(r.dataset.c!=='1'){r.dataset.c='1';r.textContent='確定重新解析？（再按一次）';return;}r.disabled=true;reparseAll(r);};},0);
-  const rows=S.files.slice().sort((a,b)=>((subjOf(a)===UNSUB||a.err)?0:1)-((subjOf(b)===UNSUB||b.err)?0:1)||a.name.localeCompare(b.name));
-  m.innerHTML='<div class="toolbar"><h2 class="pg" style="margin:0">匯入紀錄</h2><span class="sp"></span><button class="btn sm" id="rpa">重新解析全部考卷</button><button class="btn sm" id="expq">匯出題目清單（產生參考答案用）</button></div><div class="note" style="margin:-4px 0 10px">參考答案已匯入 '+Object.keys(S.ma).length+' 題。題目清單可連同筆記交給 AI 產生答案檔，再把答案檔拖回首頁的匯入方塊。</div><div class="card" style="overflow-x:auto"><table><tr><th>檔案</th><th>科目</th><th>年度</th><th>類型</th><th>題數</th><th>狀態</th><th></th></tr>'+rows.map(f=>'<tr><td>'+esc(f.name)+(dupOf(f)?' <span class="tag warn" title="與另一筆匯入紀錄是同一份檔案，可以刪除其中一筆，題目會保留">重複檔案</span>':'')+'</td><td><select data-sf="'+f.id+'">'+SUBJ_NAMES.concat([UNSUB]).map(n=>'<option'+(n===subjOf(f)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'+(S.subjOv[f.id]?' <span class="tag ok">手動</span>':subjOf(f)===UNSUB?' <span class="tag warn">未辨識</span>':'')+'<div class="note">'+esc(clean(f.meta&&f.meta.subject||''))+'</div></td><td><input class="yin" type="number" min="80" max="150" data-yf="'+f.id+'" value="'+(fileYear(f)||'')+'" placeholder="未辨識" title="可直接修改年度">'+(f.meta&&f.meta.yearOv?' <span class="tag ok">手動</span>':fileYear(f)?'':' <span class="tag warn">未辨識</span>')+'</td><td>'+(f.meta&&f.meta.isAnswer?'答案（'+Object.keys(f.meta.answers||{}).length+' 題）':f.meta&&f.meta.isImage?'圖片':'試題')+'</td><td>'+f.qids.length+'</td><td>'+(f.err?'<span class="tag warn">'+esc(f.err)+'</span>':'<span class="tag ok">完成</span>')+'</td><td><button class="btn sm" data-del="'+f.id+'">刪除</button></td></tr>').join('')+'</table><div class="note" style="margin-top:8px">「科目」欄下方小字為檔案中讀到的原始科目文字；辨識錯誤時可直接用下拉選單改正，會記住你的選擇。「年度」依檔名代碼（如 102080_… 為 102 年）或考卷抬頭判斷，也可以直接修改。</div></div>'+delHTML();
+  const rows=S.files.slice().sort((a,b)=>(b.created_at||'9').localeCompare(a.created_at||'9')||b.name.localeCompare(a.name));
+  m.innerHTML='<div class="toolbar"><h2 class="pg" style="margin:0">匯入紀錄</h2><span class="sp"></span><button class="btn sm" id="rpa">重新解析全部考卷</button><button class="btn sm" id="expq">匯出題目清單（產生參考答案用）</button></div><div class="note" style="margin:-4px 0 10px">參考答案已匯入 '+Object.keys(S.ma).length+' 題。題目清單可連同筆記交給 AI 產生答案檔，再把答案檔拖回首頁的匯入方塊。</div><div class="card" style="overflow-x:auto"><table><tr><th>檔案</th><th>匯入時間</th><th>科目</th><th>年度</th><th>類型</th><th>題數</th><th>狀態</th><th></th></tr>'+rows.map(f=>'<tr><td>'+esc(f.name)+(dupOf(f)?' <span class="tag warn" title="與另一筆匯入紀錄是同一份檔案，可以刪除其中一筆，題目會保留">重複檔案</span>':'')+'</td><td class="note" style="white-space:nowrap">'+(f.created_at?esc(fmtT(f.created_at)):'')+'</td><td><select data-sf="'+f.id+'">'+SUBJ_NAMES.concat([UNSUB]).map(n=>'<option'+(n===subjOf(f)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'+(S.subjOv[f.id]?' <span class="tag ok">手動</span>':subjOf(f)===UNSUB?' <span class="tag warn">未辨識</span>':'')+'<div class="note">'+esc(clean(f.meta&&f.meta.subject||''))+'</div></td><td><input class="yin" type="number" min="80" max="150" data-yf="'+f.id+'" value="'+(fileYear(f)||'')+'" placeholder="未辨識" title="可直接修改年度">'+(f.meta&&f.meta.yearOv?' <span class="tag ok">手動</span>':fileYear(f)?'':' <span class="tag warn">未辨識</span>')+'</td><td>'+(f.meta&&f.meta.isAnswer?'答案（'+Object.keys(f.meta.answers||{}).length+' 題）':f.meta&&f.meta.isImage?'圖片':'試題')+'</td><td>'+f.qids.length+'</td><td>'+(f.err?'<span class="tag warn">'+esc(f.err)+'</span>':'<span class="tag ok">完成</span>')+'</td><td><button class="btn sm" data-del="'+f.id+'">刪除</button></td></tr>').join('')+'</table><div class="note" style="margin-top:8px">「科目」欄下方小字為檔案中讀到的原始科目文字；辨識錯誤時可直接用下拉選單改正，會記住你的選擇。「年度」依檔名代碼（如 102080_… 為 102 年）或考卷抬頭判斷，也可以直接修改。</div></div>'+delHTML();
   m.onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='確定刪除？';return;}b.disabled=true;if(await deleteFile(fileOf(b.dataset.del))){toast('已從共用題庫刪除');render();}};
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-qrestore]');if(!b)return;b.disabled=true;if(await setDeleted(b.dataset.qrestore,false)){toast('已復原');render();}});
   m.onchange=async e=>{const yi=e.target.closest('[data-yf]');if(yi){const f=fileOf(yi.dataset.yf),v=yi.value.trim();const y=v?parseInt(v,10):null;if(v&&!okYear(y)){toast('年度請填 80–150 的民國年');yi.value=fileYear(f)||'';return;}const meta=Object.assign({},f.meta);if(y&&y!==(yearFromName(f.name)||meta.year))meta.yearOv=y;else delete meta.yearOv;if(!y)delete meta.yearOv;const {error}=await SB.from('files').update({meta}).eq('id',f.id);if(error){toast('儲存失敗：'+error.message);return;}f.meta=meta;toast('已更新年度');render();return;}
