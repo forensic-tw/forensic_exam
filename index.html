@@ -1111,7 +1111,7 @@ function renderSide(){
   }
   h+=sec('subj','科目',x,g.size);
   h+=sec('fcat','鑑識類科',CAT_NAMES.map(catBtn).join(''),CAT_NAMES.length);
-  h+=sec('pcat','警察情境・警察法規類科',POL_CATS.map(catBtn).join('')+'<button class="nav-a'+on('news')+'" data-go="news"><span>📰 時事分析</span><span class="c">'+(S.mats||[]).filter(isNews).length+'</span></button>',POL_CATS.length);
+  h+=sec('pcat','警察情境・警察法規類科','<button class="nav-a'+on('news')+'" data-go="news"><span>📰 時事分析</span><span class="c">'+(S.mats||[]).filter(isNews).length+'</span></button>'+POL_CATS.map(catBtn).join(''),POL_CATS.length);
   h+=sec('gcat','一般科目類科',GEN_CATS.map(catBtn).join(''),GEN_CATS.length);
   x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
   x+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(y=>S.mine&&S.mine.has(y.id)).length)+'</span></button>';
