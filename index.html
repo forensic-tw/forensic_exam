@@ -302,16 +302,18 @@ const ALL_CATS=CAT_NAMES.concat(GEN_CATS);
 /* ===== 科目 ===== */
 const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
   /* 99 年以前的舊制考科（刑事化學、犯罪偵查、國文與新制同名，直接併入） */
-  ['刑事鑑識（99年前）',['刑事鑑識']],['現場與證物處理（99年前）',['現場與證物處理','現場與證物']],['法學知識與英文（99年前）',['法學知識與英文','法學知識']],['警察法規（99年前）',['警察法規']]];
-const OLD_SUBJ=new Set(['刑事鑑識（99年前）','現場與證物處理（99年前）','法學知識與英文（99年前）','警察法規（99年前）']);
+  ['刑事鑑識（99年）',['刑事鑑識']],['現場與證物處理（99年）',['現場與證物處理','現場與證物']],['法學知識與英文（99年）',['法學知識與英文','法學知識']],['警察法規（99年）',['警察法規']]];
+const OLD_SUBJ=new Set(['刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）']);
 /* 比對順序：舊制科目名稱較長且會包含新制別名（如「法學知識與英文（包括中華民國憲法…）」），需先比對；
    但新制「警察情境實務（包括警察法規…）」要比「警察法規」先比對 */
-const SUBJ_MATCH=(()=>{const by=Object.fromEntries(SUBJECTS);const first=['警察情境','刑事鑑識（99年前）','現場與證物處理（99年前）','法學知識與英文（99年前）','警察法規（99年前）'];return first.map(n=>[n,by[n]]).concat(SUBJECTS.filter(x=>!first.includes(x[0])));})();
+const SUBJ_MATCH=(()=>{const by=Object.fromEntries(SUBJECTS);const first=['警察情境','刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）'];return first.map(n=>[n,by[n]]).concat(SUBJECTS.filter(x=>!first.includes(x[0])));})();
 const SUBJ_NAMES=SUBJECTS.map(x=>x[0]),UNSUB='未歸類科目';
-const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物','刑事鑑識（99年前）','現場與證物處理（99年前）']);
-const SUBJ_RENAME={'犯偵':'犯罪偵查'};
-function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(al.some(a=>c.includes(a)))return n;}return null;}
-function subjOf(f){if(!f)return UNSUB;const ov=S.subjOv[f.id];if(ov)return SUBJ_RENAME[ov]||ov;const m=f.meta||{};const hl=(f.head||'').split('\n');const sl=hl.flatMap((l,i)=>/科\s*目/.test(l)?[l,hl[i+1]||'']:[]).join(' ');return canonSubject(m.subject,sl,f.head,baseName(f.name))||UNSUB;}
+const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物','刑事鑑識（99年）','現場與證物處理（99年）']);
+const SUBJ_RENAME={'犯偵':'犯罪偵查','刑事鑑識（99年前）':'刑事鑑識（99年）','現場與證物處理（99年前）':'現場與證物處理（99年）','法學知識與英文（99年前）':'法學知識與英文（99年）','警察法規（99年前）':'警察法規（99年）'};
+/* 舊制科目只用於 99 年（含）以前的考卷；年度較新的考卷不會被歸到舊制科目 */
+let CANON_YEAR=null;
+function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(!(CANON_YEAR>99&&OLD_SUBJ.has(n)))if(al.some(a=>c.includes(a)))return n;}return null;}
+function subjOf(f){if(!f)return UNSUB;const ov=S.subjOv[f.id];if(ov)return SUBJ_RENAME[ov]||ov;const m=f.meta||{};const hl=(f.head||'').split('\n');const sl=hl.flatMap((l,i)=>/科\s*目/.test(l)?[l,hl[i+1]||'']:[]).join(' ');CANON_YEAR=fileYear(f);try{return canonSubject(m.subject,sl,f.head,baseName(f.name))||UNSUB;}finally{CANON_YEAR=null;}}
 
 function mkRe(k){const e=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return /^[A-Za-z0-9 .\/\-]+$/.test(k)?new RegExp('(?<![A-Za-z0-9])'+e+'(?![A-Za-z])','i'):new RegExp(e);}
 const KW=CATS.map(([n,o])=>({n,s:o.s.map(k=>[k,mkRe(k)]),w:o.w.map(k=>[k,mkRe(k)])}));
@@ -345,8 +347,8 @@ function genCat(q){
   if(q.subject==='國文')return ['國文'];
   if(q.subject==='警察情境')return ['情境'];
   if(q.subject==='犯罪偵查')return ['犯罪偵查'];
-  if(q.subject==='警察法規（99年前）')return ['警察法規'];
-  if(q.subject==='法學知識與英文（99年前）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
+  if(q.subject==='警察法規（99年）')return ['警察法規'];
+  if(q.subject==='法學知識與英文（99年）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
   if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
   return null;
 }
@@ -955,7 +957,7 @@ function setInfo(){
   if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
-  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年前舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年前的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
