@@ -351,21 +351,29 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clean=s=>String(s??'').replace(/[\uE000-\uF8FF\uFFFD\u200B-\u200F\u2028\u2029\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[ \t\u3000]{2,}/g,' ').replace(/^[ \t\u3000]+|[ \t\u3000]+$/gm,'');
 /* PDF 以私有區字元（PUA）繪製選項代號 (A)(B)(C)(D)：找出連續碼位的 PUA 字元依序還原為 A、B、C、D，其餘 PUA 符號刪除 */
 const PUA=/[\uE000-\uF8FF]/g;
+/* 私用區字元（PUA）：考選部 PDF 常把選項標記 Ⓐ–Ⓓ 與題號以造字字型印出。
+   找出連續碼位的字元群：出現次數多、長度 2–6 的一群是選項標記；每字只出現一次的另一群是題號。 */
 function puaMap(text){
-  const cnt=new Map();for(const ch of String(text).match(PUA)||[])cnt.set(ch,(cnt.get(ch)||0)+1);
+  const all=String(text).match(PUA)||[];
+  const cnt=new Map();for(const ch of all)cnt.set(ch,(cnt.get(ch)||0)+1);
   if(!cnt.size)return null;
   const codes=[...cnt.keys()].map(c=>c.charCodeAt(0)).sort((a,b)=>a-b);
-  let best=[],run=[codes[0]];
-  for(let i=1;i<codes.length;i++){if(codes[i]===codes[i-1]+1)run.push(codes[i]);else{if(run.length>best.length)best=run;run=[codes[i]];}}
-  if(run.length>best.length)best=run;
+  const runs=[];let run=[codes[0]];
+  for(let i=1;i<codes.length;i++){if(codes[i]===codes[i-1]+1)run.push(codes[i]);else{runs.push(run);run=[codes[i]];}}
+  runs.push(run);
+  const C=c=>cnt.get(String.fromCharCode(c));
   const m=new Map();
-  if(best.length>=2&&best.length<=6)best.forEach((c,i)=>m.set(String.fromCharCode(c),'ABCDEF'[i]));
-  else if(cnt.size>=3&&cnt.size<=5){let i=0;for(const ch of String(text).match(PUA))if(!m.has(ch))m.set(ch,'ABCDE'[i++]);}
+  // 選項標記：長度 2–6，依「最少出現次數」最高者
+  const mk=runs.filter(r=>r.length>=2&&r.length<=6).sort((x,y)=>Math.min(...y.map(C))-Math.min(...x.map(C))||y.length-x.length)[0];
+  if(mk)mk.forEach((c,i)=>m.set(String.fromCharCode(c),'ABCDEF'[i]));
+  else if(cnt.size>=3&&cnt.size<=5){let i=0;for(const ch of all)if(!m.has(ch))m.set(ch,'ABCDE'[i++]);return m;}
+  // 題號：其餘長度 ≥2 的連續字元群，且幾乎每字只出現一次
+  for(const r of runs){if(r===mk||r.length<2)continue;const cs=r.map(C);if(Math.max(...cs)<=2&&cs.filter(x=>x===1).length>=r.length*0.7)r.forEach((c,i)=>m.set(String.fromCharCode(c),'#'+(i+1)));}
   return m;
 }
 function fixMarkers(text,map){
   text=String(text??'');const m=map||puaMap(text);if(!m)return text;
-  return text.replace(PUA,ch=>m.has(ch)?'('+m.get(ch)+')':'');
+  return text.replace(PUA,ch=>{const v=m.get(ch);if(!v)return '';return v[0]==='#'?v.slice(1)+' ':'('+v+')';});
 }
 const circ=t=>t.replace(/○\s?([1-9]|1[0-9]|20)(?![0-9])\s?/g,(m,n)=>String.fromCharCode(0x2460+ +n-1));
 const qtext=q=>circ(clean(fixMarkers(q.text)));
@@ -613,6 +621,11 @@ const CN='一二三四五六七八九十';
 function cnNum(s){if(s==='十')return 10;if(s.length===1)return CN.indexOf(s)+1;if(s[0]==='十')return 10+CN.indexOf(s[1])+1;if(s.length===2&&s[1]==='十')return (CN.indexOf(s[0])+1)*10;return (CN.indexOf(s[0])+1)*10+CN.indexOf(s[2])+1;}
 const HEAD_MK=/代\s*號|等\s*別|類\s*科|科\s*目|考試時間|座\s*號|不必抄題|全一頁|全[二三四五]頁|禁止使用電子計算器|本試題/g;
 const isHeadLine=t=>/^\d{2,3}\s*年(?:度)?\s*(?:公務|特種|專門|第|警察|一般|高等|普通|國家)/.test(t)||((t.match(HEAD_MK)||[]).length>=2);
+/* 第 2 頁以後重複印出的考卷抬頭 */
+function isRepeatHead(l){const t=l.replace(/\s/g,'');
+  return /^\d{2,3}年(?:度)?(?:公務|特種|專門|第[一二]次|國家|警察)/.test(t)&&/考試|試題/.test(t)
+    ||/^(?:考試別|等別|類科(?:別|組別)?|科目|代號|頁次|考試時間)[：:]/.test(t)
+    ||/^[\d\-－]{5,}(?:全一張)?(?:（[正背]面）)?$/.test(t)||/^（[正背]面）$|^全一張|^（?請接背面）?$/.test(t);}
 function isHeaderQ(q){const t=joinDigits(q.text||'');const n=(t.match(HEAD_MK)||[]).length;return n>=3&&(/^\d{0,3}\s*年/.test(t)||/不必抄題|考試時間/.test(t));}
 function splitQuestions(lines){
   const plain=lines.filter(l=>l!==GAP);
@@ -660,6 +673,7 @@ function splitQuestions0(lines){
       if(pas){if(nn>=pas.from&&nn<=pas.to){cur.pas=pas;pas.open=false;}else pas=null;}
       qs.push(cur);expN++;started=true;continue;}
     if(!started)continue;
+    if(isRepeatHead(l))continue;
     if(pas&&pas.open){pas.lines.push(l);continue;}
     if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);cur.text+=(br?'\n':(/[A-Za-z0-9,.)]$/.test(cur.text)&&/^[A-Za-z(]/.test(l)?' ':''))+l;}
   }
