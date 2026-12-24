@@ -96,6 +96,8 @@ ul.optl li{padding:2px 0 2px 2.2em;text-indent:-2.2em}
 ul.optl li .k{display:inline-block;width:2.2em;text-indent:0;font-weight:700;color:var(--muted)}
 ul.optl.show li.ans{color:var(--ok);font-weight:600}
 ul.optl.show li.ans .k{color:var(--ok)}
+.tedta{width:100%;min-height:160px;font:inherit;line-height:1.6}
+.ted{margin-top:8px}
 .lk.danger{color:var(--bad)}
 .yin{width:5.2em;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px}
 .qfoot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:6px;font-size:.82rem}
@@ -423,14 +425,16 @@ async function sbAll(table,cols,mod){
   return out;
 }
 async function loadAll(){
-  const [files,qs,ov,ma,mats,sas,att]=await Promise.all([
+  const [files,qs,ov,ma,mats,sas,att,qe]=await Promise.all([
     sbAll('files','id,name,size,ext,storage_path,meta,head,err,n_questions,subject_override,created_at'),
     sbAll('questions','qid,fid,year,no,type,section,text'),
     sbAll('overrides','qid,cats'),
     sbAll('model_answers','qid,answer,sources,coverage,explain').catch(()=>[]),
     sbAll('materials',MAT_COLS).catch(()=>null),
     sbAll('shared_answers',SA_COLS).catch(()=>null),
-    sbAll('attempts','qid,choice,correct,created_at',q=>q.eq('user_id',ME.id).order('created_at',{ascending:true}))]);
+    sbAll('attempts','qid,choice,correct,created_at',q=>q.eq('user_id',ME.id).order('created_at',{ascending:true})),
+    sbAll('question_edits','qid,text,updated_at').catch(()=>null)]);
+  S.editsOK=qe!==null;S.edits={};for(const e of qe||[])S.edits[e.qid]=e.text;
   S.files=files.map(f=>Object.assign(f,{meta:f.meta||{},qids:[]}));
   const fm=new Map(S.files.map(f=>[f.id,f]));
   S.overrides={};for(const o of ov)S.overrides[o.qid]=(o.cats||[]).filter(c=>c!=='特論');
@@ -1043,12 +1047,25 @@ let CLS=new Map();
 /* 效能：關鍵字分類是最耗時的步驟（每題比對數百個關鍵字）。結果依「科目＋題型＋題目內容＋手動類科」快取，
    內容沒變就不重算；科目與年度每個檔案只算一次。 */
 const CLS_CACHE=new Map();
+/* 管理者修改過的題目文字：顯示修改版，原始解析文字保留在 q.orig（重新解析不會覆蓋修改） */
+function applyEdit(q){const e=S.edits&&S.edits[q.qid];
+  if(e!=null){if(q.orig==null)q.orig=q.text;if(q.text!==e){q.text=e;ESS.delete(q.qid);}}
+  else if(q.orig!=null){q.text=q.orig;q.orig=null;ESS.delete(q.qid);}}
+async function saveEdit(q,txt){
+  if(!ME.is_admin)return false;
+  const orig=q.orig!=null?q.orig:q.text;const same=txt.trim()===qtext({text:orig}).trim();
+  const r=same?await SB.from('question_edits').delete().eq('qid',q.qid):await SB.from('question_edits').upsert({qid:q.qid,text:txt,updated_at:new Date().toISOString()});
+  if(r.error){toast((/question_edits/.test(r.error.message)?'尚未啟用：請在 Supabase 執行 update_v7_題目校對.sql。':'儲存失敗：')+r.error.message);return false;}
+  if(same)delete S.edits[q.qid];else S.edits[q.qid]=txt;applyEdit(q);return true;
+}
+function txtEdHTML(q){return '<div class="ted hidden"><div class="note">修改題目文字（選項請保留 (A)(B)(C)(D) 標記，各占一行較清楚）。修改後重新解析考卷也不會被覆蓋。</div><textarea class="pta tedta" rows="8">'+esc(qtext(q))+'</textarea><div class="err"></div><div class="pact"><button class="btn sm primary" data-tsave>儲存文字</button><button class="btn sm" data-tcancel>取消</button>'+(q.orig!=null?'<button class="btn sm" data-trevert>還原為原始解析文字</button>':'')+'</div>'+(q.orig!=null?'<details class="note"><summary>原始解析文字</summary><div style="white-space:pre-wrap">'+esc(qtext({text:q.orig}))+'</div></details>':'')+'</div>';}
 function recompute(){
   linkAnswers();
   const fm=new Map(S.files.map(f=>[f.id,f])),fsub=new Map(),fyr=new Map();
   for(const f of S.files){fsub.set(f.id,subjOf(f));fyr.set(f.id,fileYear(f));}
   CLS=new Map();
   for(const q of S.questions){
+    applyEdit(q);
     q.subject=fsub.has(q.fid)?fsub.get(q.fid):subjOf(fm.get(q.fid));q.year=fyr.get(q.fid)||q.year||null;
     const ovr=S.overrides[q.qid],key=q.subject+'|'+q.type+'|'+q.text.length+'|'+q.text.slice(0,24)+'|'+(ovr?ovr.join(','):'');
     const hit=CLS_CACHE.get(q.qid);if(hit&&hit.k===key){CLS.set(q.qid,hit.v);continue;}
@@ -1266,6 +1283,7 @@ function tagsHTML(q,showSrc){
   if(showSrc)t+='<span class="tag type">'+esc(q.subject)+'</span><span class="tag type">'+(q.year?q.year+' 年':'年度未辨識')+'</span>';
   t+='<span class="tag type">'+esc(q.type)+'</span>';
   {const f=fileOf(q.fid);if(f&&f.meta&&f.meta.ocr&&!f.meta.ocrPart)t+='<span class="tag warn" title="本題由掃描影像辨識，可能有錯字">OCR</span>';}
+  if(q.orig!=null&&ME.is_admin)t+='<span class="tag ok" title="管理者已修改題目文字">已校對</span>';
   if(c.mode==='manual')t+='<span class="tag ok">手動分類</span>';
   else if(c.mode==='related')t+='<span class="tag warn">關聯推定</span>';
   else if(c.mode==='none')t+='<span class="tag warn">待分類</span>';
@@ -1293,7 +1311,7 @@ function listView(el,list,editOpen){
     const {stem,opts}=qparts(q),ans=ansOf(q);
     h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>';
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
-    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+(ME.is_admin?'<button class="lk danger" data-qdel>刪除此題</button>':'')+'</div>'+maHTML(q,false)+(isEss(q)?'':statHTML(q))+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
+    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+(ME.is_admin?'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button>':'')+'</div>'+(ME.is_admin?txtEdHTML(q):'')+maHTML(q,false)+(isEss(q)?'':statHTML(q))+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
   const rest=list.length-shown.length;
   el.innerHTML=h+'</ol>'+(rest>0?'<div class="actions" style="justify-content:center"><button class="btn sm" data-more>顯示更多（還有 '+rest+' 題）</button>'+(rest>LIST_STEP?'<button class="btn sm" data-all>全部顯示</button>':'')+'</div>':'')+'</div>';
@@ -1307,6 +1325,12 @@ function listView(el,list,editOpen){
   };
 }
 async function edClick(e,box,qid){
+  if(e.target.closest('[data-tedit]')){const t=box.querySelector('.ted');t.classList.toggle('hidden');if(!t.classList.contains('hidden'))t.querySelector('textarea').focus();return true;}
+  if(e.target.closest('[data-tcancel]')){box.querySelector('.ted').classList.add('hidden');return true;}
+  if(e.target.closest('[data-tsave]')||e.target.closest('[data-trevert]')){const q=qById(qid);const t=box.querySelector('.ted');
+    const txt=e.target.closest('[data-trevert]')?qtext({text:q.orig}):t.querySelector('textarea').value.replace(/\s+$/,'');
+    if(!txt.trim()){t.querySelector('.err').textContent='題目文字不能空白';return true;}
+    e.target.disabled=true;if(await saveEdit(q,txt)){toast(q.orig!=null?'已儲存修改':'已還原為原始文字');render();}else e.target.disabled=false;return true;}
   const qd=e.target.closest('[data-qdel]');
   if(qd){if(qd.dataset.c!=='1'){qd.dataset.c='1';qd.textContent='確定刪除？（再按一次）';setTimeout(()=>{if(qd.isConnected){qd.dataset.c='';qd.textContent='刪除此題';}},4000);return true;}
     if(await setDeleted(qid,true)){toast('已刪除此題，可在「匯入紀錄 → 已刪除的題目」復原');render();}return true;}
@@ -1366,7 +1390,7 @@ function quizView(el,list){
   h+='<div class="actions"><button class="btn sm" id="prev" '+(Z.pos?'':'disabled')+'>← 上一題</button><span>';
   if(isMC&&!c.done)h+='<button class="btn primary" id="go" '+(c.sel?'':'disabled')+'>提交答案</button> ';
   h+='<button class="btn'+(isMC&&!c.done?'':' primary')+'" id="next">'+(Z.pos+1>=tot?'結束本輪':'下一題 →')+'</button></span></div>';
-  if(ME.is_admin)h+='<div class="qfoot" style="margin-top:12px">'+(editable(q)?'<button class="lk" data-edit>調整類科</button>'+kwHTML(q):'')+'<button class="lk danger" data-qdel>刪除此題</button></div>'+(editable(q)?edHTML(q,false):'');
+  if(ME.is_admin)h+='<div class="qfoot" style="margin-top:12px">'+(editable(q)?'<button class="lk" data-edit>調整類科</button>'+kwHTML(q):'')+'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button></div>'+txtEdHTML(q)+(editable(q)?edHTML(q,false):'');
   h+='</div>';
   el.innerHTML=h;
   const card=el.querySelector('.card[data-q]');
