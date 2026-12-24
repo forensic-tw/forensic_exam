@@ -1595,7 +1595,7 @@ function postHTML(p,kind){
   let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta"><b>'+esc(who)+'</b>'+(kind==='a'&&S.mine&&S.mine.has(p.id)?'<span class="tag ok">我的</span>':'')+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+'</div>';
   if(kind==='m'){h+='<div class="ptitle">'+esc(p.title)+'</div><div class="ptags">'+(p.section&&p.section!=='一般資料'?'<span class="tag type">'+esc(p.section)+'</span>':'')+(p.tags||[]).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+''+'</div>';}
   if(p.body)h+='<div class="pbody'+(long?' clip':'')+'">'+esc(p.body)+'</div>'+(long?'<button class="lk" data-pmore>展開全文</button>':'');
-  if(kind==='m'&&isNews(p)&&p.analysis)h+='<details class="anwrap"><summary>資料分析</summary>'+anHTML(p.analysis,false)+'</details>';
+  if(kind==='m'&&isNews(p)&&p.analysis)h+='<details class="anwrap"><summary>資料分析</summary>'+anHTML(p.analysis,false)+(ME.is_admin&&S.matV8?'<button class="lk" data-reana="'+p.id+'">重新分析附件</button>':'')+'</details>';
   h+='<div class="pact">'+(kind==='m'&&p.files&&p.files.length?p.files.map((f,i)=>'<button class="btn sm" data-pfdl="'+p.id+'|'+i+'">📎 '+esc(f.name||'附件')+'</button>').join(''):(p.file_path?'<button class="btn sm" data-pdl="'+kind+'|'+p.id+'">附件：'+esc(p.file_name||'下載')+'</button>':''));
   const own=kind==='a'&&S.mine&&S.mine.has(p.id);
   if(ME.is_admin)h+=(p.reviewed?'':'<button class="btn sm" data-prev="'+kind+'|'+p.id+'">標記已審閱</button>')+'<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">編輯</button><button class="btn sm" data-pdel="'+kind+'|'+p.id+'">刪除</button>';
@@ -1649,12 +1649,15 @@ function vNews(m){
   let h='<div class="toolbar"><h2 class="pg" style="margin:0">時事分析</h2><span class="note">'+all+' 則</span></div><div class="note" style="margin:-4px 0 10px">上傳新聞稿、函釋等最新資料；系統會讀取附件內容，建議情境類科並找出相關法規與考古題，標籤可自行調整。</div>';
   if(!S.postsOK){m.innerHTML=h+'<div class="card note">補充資料功能尚未啟用。</div>';return;}
   if(!S.matV8)h+='<div class="card note">尚未啟用多附件與標籤：請管理者在 Supabase 執行 update_v8_欄目與時事.sql。</div>';
+  if(ME.is_admin)h+='<details class="card note"><summary>法規清單：'+(S.lawInfo?'已匯入 '+S.lawInfo.n+' 部法規'+(S.lawInfo.date?'（資料日期 '+esc(S.lawInfo.date)+'）':''):'目前使用內建常用法規 '+LAWS_BUILTIN.length+' 部')+'</summary><div style="margin-top:6px">「相關法規」以法規名稱清單比對。可到全國法規資料庫的「開放資料」下載中文法規 JSON（ChLaw.json 法律、ChOrder.json 命令，zip 檔也可以），在此匯入完整清單，全站共用。<div class="prow"><label class="btn sm">匯入法規清單<input type="file" id="lawf" accept=".json,.zip" multiple hidden></label><span id="lawmsg"></span></div></div></details>';
   h+='<div class="toolbar"><input id="nq" type="search" placeholder="搜尋標題、內容、法規、檔名" value="'+esc(F.q)+'" style="flex:1;min-width:200px"></div>';
   h+='<div class="tagbar"><button class="ychip'+(F.tag?'':' on')+'" data-nt="">全部</button>'+POL_CATS.map(c=>{const n=S.mats.filter(x=>isNews(x)&&x.tags.includes(c)).length;return '<button class="ychip'+(F.tag===c?' on':'')+'" data-nt="'+esc(c)+'">'+esc(c)+'<span class="c">'+n+'</span></button>';}).join('')+'</div>';
   h+=newBoxHTML('n',F.tag||'');
   h+='<div class="card">'+(list.length?list.map(p=>postHTML(p,'m')).join(''):'<div class="note">'+(all?'沒有符合條件的資料。':'還沒有時事資料，點上方「新增時事資料」開始整理。')+'</div>')+'</div>';
   m.innerHTML=h;
   m.querySelectorAll('[data-nt]').forEach(b=>b.onclick=()=>{F.tag=b.dataset.nt;render();});
+  const lf=m.querySelector('#lawf');if(lf)lf.onchange=async()=>{const msg=m.querySelector('#lawmsg');msg.textContent='讀取中…（檔案較大，請稍候）';try{const n=await importLawList([...lf.files]);toast('已匯入 '+n+' 部法規名稱');render();}catch(e){msg.textContent=e.message||String(e);}};
+  if(!LAWS_TRY)lawList().then(()=>{if(S.route.v==='news'&&S.lawInfo)render();});
   const q=m.querySelector('#nq');q.oninput=()=>{F.q=q.value;clearTimeout(F.tm);F.tm=setTimeout(()=>{render();const n=$('#nq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},250);};
   bindNewBox(m);
 }
@@ -1720,10 +1723,48 @@ async function nbAnalyze(force){
   const st=S.nb;if(!st)return;st.busy=true;render();
   let txt=(st.title||'')+'\n'+(st.body||'');
   for(const f of st.files){try{txt+='\n'+(await fileText(f));}catch(e){console.warn('analyze',e);}}
-  st.an=analyzeText(txt);st.busy=false;
+  LAWS_CUR=await lawList();st.an=analyzeText(txt);st.busy=false;
   if(!st.tagTouched||force)st.tags=st.an.cats.slice();
   if(!st.title&&st.an.headline)st.title=st.an.headline;
   render();
+}
+/* ===== 法規偵測：以法規名稱清單比對（不再用「…法」字尾猜測） =====
+   內建常用法規；管理者可在「時事分析」匯入全國法規資料庫的完整清單（法律＋命令），匯入後全站共用。 */
+const LAWS_BUILTIN='中華民國憲法|中華民國憲法增修條文|憲法|中華民國刑法|刑法|刑事訴訟法|民法|民事訴訟法|行政程序法|行政執行法|行政罰法|行政訴訟法|訴願法|國家賠償法|刑事補償法|法院組織法|警察法|警察法施行細則|警察職權行使法|警察勤務條例|警械使用條例|社會秩序維護法|違反社會秩序維護法案件處理辦法|集會遊行法|提審法|通訊保障及監察法|個人資料保護法|偵查不公開作業辦法|警察偵查犯罪手冊|刑事鑑識手冊|去氧核醣核酸採樣條例|證人保護法|犯罪被害人權益保障法|犯罪被害人保護法|檢肅流氓條例|組織犯罪防制條例|洗錢防制法|詐欺犯罪危害防制條例|毒品危害防制條例|槍砲彈藥刀械管制條例|懲治走私條例|海關緝私條例|貪污治罪條例|人口販運防制法|家庭暴力防治法|性侵害犯罪防治法|性騷擾防治法|性別平等工作法|性別平等教育法|跟蹤騷擾防制法|兒童及少年福利與權益保障法|兒童及少年性剝削防制條例|少年事件處理法|道路交通管理處罰條例|道路交通安全規則|道路交通事故處理辦法|違反道路交通管理事件統一裁罰基準及處理細則|道路交通標誌標線號誌設置規則|強制汽車責任保險法|公路法|入出國及移民法|臺灣地區與大陸地區人民關係條例|香港澳門關係條例|國家安全法|反滲透法|海岸巡防法|災害防救法|消防法|傳染病防治法|精神衛生法|食品安全衛生管理法|菸害防制法|動物保護法|野生動物保育法|廢棄物清理法|空氣污染防制法|水污染防治法|文化資產保存法|著作權法|商標法|專利法|營業秘密法|公平交易法|銀行法|證券交易法|保險法|稅捐稽徵法|電信管理法|電信法|電子遊戲場業管理條例|當舖業法|保全業法|公職人員選舉罷免法|總統副總統選舉罷免法|公民投票法|地方制度法|戶籍法|姓名條例|身心障礙者權益保障法|老人福利法|公務員服務法|公務員懲戒法|公務人員保障法|政府資訊公開法|檔案法|監獄行刑法|羈押法|保安處分執行法|刑事妥速審判法|國民法官法|少年保護事件審理細則|毒品危害防制條例施行細則|警察人員人事條例|警察教育條例|陸海空軍刑法|軍事審判法|兵役法|妨害兵役治罪條例|替代役實施條例|就業服務法|勞動基準法|職業安全衛生法|醫療法|醫師法|藥事法|管制藥品管理條例|兒童及少年福利與權益保障法施行細則|家庭暴力防治法施行細則|性侵害犯罪防治法施行細則|跟蹤騷擾防制法施行細則|集會遊行法施行細則|警察職權行使法施行細則|道路交通管理處罰條例施行細則|通訊保障及監察法施行細則|個人資料保護法施行細則|行政執行法施行細則|社會秩序維護法施行細則|入出國及移民法施行細則|國家賠償法施行細則|刑事訴訟法施行法|民法總則施行法|中華民國刑法施行法|洗錢防制法施行細則|組織犯罪防制條例施行細則|槍砲彈藥刀械管制條例施行細則|電子支付機構管理條例|資通安全管理法'.split('|');
+let LAWS_FULL=null,LAWS_TRY=false;
+async function lawList(){
+  if(LAWS_FULL)return LAWS_FULL;
+  if(!LAWS_TRY){LAWS_TRY=true;try{const {data,error}=await SB.storage.from('exams').download('meta/laws.json');if(!error&&data){const j=JSON.parse(await data.text());if(Array.isArray(j.names)&&j.names.length){LAWS_FULL=[...new Set(j.names.concat(LAWS_BUILTIN))];S.lawInfo={n:j.names.length,date:j.date||''};}}}catch(e){}}
+  return LAWS_FULL||LAWS_BUILTIN;
+}
+let LAWS_CUR=LAWS_BUILTIN;
+function findLaws(flat){
+  const hits=[];
+  for(const n of LAWS_CUR){if(n.length<2)continue;let i=flat.indexOf(n);while(i>=0){hits.push({n,i,e:i+n.length});i=flat.indexOf(n,i+n.length);}}
+  // 被較長法規名稱包含的短名稱（如「刑法」在「中華民國刑法」中）不重複列出
+  hits.sort((a,b)=>a.i-b.i||b.e-a.e);const kept=[];for(const h of hits){if(kept.some(k=>h.i>=k.i&&h.e<=k.e&&(k.e-k.i)>(h.e-h.i)))continue;kept.push(h);}
+  const out=new Map();
+  for(const h of kept){const m=flat.slice(h.e,h.e+16).match(/^第([0-9０-９一二三四五六七八九十百零〇]+)條(?:之([0-9一二三四五六七八九十]+))?/);
+    const k=h.n+(m?'第'+m[1]+'條'+(m[2]?'之'+m[2]:''):'');out.set(k,(out.get(k)||0)+1);}
+  for(const k of [...out.keys()])if(!/條(之.+)?$/.test(k)&&[...out.keys()].some(x=>x!==k&&x.startsWith(k+'第')))out.delete(k);
+  return [...out.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,12);
+}
+/* 匯入全國法規資料庫的清單（ChLaw.json / ChOrder.json，或其 zip）→ 只保留法規名稱，存到雲端供全站使用 */
+async function importLawList(files){
+  const names=new Set();let date='';
+  const eat=txt=>{let j;try{j=JSON.parse(txt.replace(/^\uFEFF/,''));}catch(e){throw new Error('不是有效的 JSON 檔');}
+    const arr=j.Laws||j.laws||(Array.isArray(j)?j:[]);if(j.UpdateDate)date=String(j.UpdateDate);
+    for(const x of arr){const n=(x.LawName||x.lawName||x.name||'').trim();if(!n)continue;if(x.LawAbandonNote&&/廢/.test(x.LawAbandonNote))continue;names.add(n.replace(/（[^）]*）$/,''));}};
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)){const z=await JSZip.loadAsync(await f.arrayBuffer());for(const e of Object.values(z.files)){if(!e.dir&&/\.json$/i.test(e.name))eat(await e.async('string'));}}
+    else eat(await f.text());
+  }
+  if(names.size<50)throw new Error('檔案中找不到法規名稱（LawName），請確認是全國法規資料庫的 ChLaw.json 或 ChOrder.json');
+  const body=JSON.stringify({date,names:[...names]});
+  const {error}=await SB.storage.from('exams').upload('meta/laws.json',new Blob([body],{type:'application/json'}),{upsert:true,contentType:'application/json'});
+  if(error)throw new Error('上傳失敗：'+error.message);
+  LAWS_FULL=[...new Set([...names].concat(LAWS_BUILTIN))];LAWS_TRY=true;LAWS_CUR=LAWS_FULL;S.lawInfo={n:names.size,date};
+  return names.size;
 }
 const LAW_RE=/([\u4e00-\u9fff]{2,24}?(?:法|條例|辦法|規則|細則|準則|要點|規程|作業規定|手冊|公約))(?:第\s*([0-9０-９一二三四五六七八九十百]+)\s*條(?:之\s*[0-9一二三四五六七八九十]+)?)?/g;
 const LAW_STOP=/^(?:依|按|及|與|並|之|於|為|的|違反|遵循|遵守|適用|根據|依據|參照|有關|另|又|即|如|則|應|得|不得|爰|故|而|但|且|或|請|務必|貫徹|落實|修正|制定|訂定|恪遵|配合|執行|處理|規定|相關)+/;
@@ -1732,18 +1773,14 @@ function analyzeText(txt){
   const sc=POL_CATS.map(c=>{const hits=POL_KW[c].filter(k=>flat.includes(k.replace(/\s/g,'')));return {c,hits,n:hits.reduce((a,k)=>a+(k.length>=3?2:1),0)};}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
   const mx=sc.length?sc[0].n:0;
   const cats=sc.length?sc.filter(x=>x.n>=mx*0.5&&x.n>=2||x===sc[0]).map(x=>x.c):['綜合類'];
-  const laws=new Map();for(const m of flat.matchAll(LAW_RE)){let name=m[1].replace(LAW_STOP,'');name=name.split(/[及與和並或、，。；：「」（）]/).pop().replace(LAW_STOP,'');
-    if(name.length<4||/(手法|無法|依法|司法|方法|做法|作法|說法|看法|合法|非法|違法|守法|立法|用法|技法|章法|兵法|想法|療法|辦法)$/.test(name)&&!/(作業辦法|實施辦法|管理辦法|處理辦法|施行辦法|執行辦法|審查辦法|獎懲辦法|補助辦法|收費辦法|[一-鿿]{2,}條例|刑法|民法|憲法|刑事訴訟法|民事訴訟法)$/.test(name))continue;
-    if(/^(惟|仍|待|亦|各|且|乃|則|故)/.test(name))continue;
-    const k=name+(m[2]?'第'+m[2]+'條':'');laws.set(k,(laws.get(k)||0)+1);}
-  for(const k of [...laws.keys()])if(!/條$/.test(k)&&[...laws.keys()].some(x=>x!==k&&x.startsWith(k)))laws.delete(k);
+  const laws=findLaws(flat);
   const dm=flat.match(/(?:發稿日期|日期)[：:]?(\d{2,3})年(\d{1,2})月(\d{1,2})日/)||flat.match(/(\d{2,3})年(\d{1,2})月(\d{1,2})日/);
   const date=dm?(+dm[1]+1911)+'-'+String(dm[2]).padStart(2,'0')+'-'+String(dm[3]).padStart(2,'0'):'';
   const src=(t.match(/(臺灣|台灣)?[\u4e00-\u9fff]{0,8}(?:檢察署|警政署|內政部|法務部|調查局|刑事警察局|警察局|移民署|海巡署|衛生福利部|司法院|立法院|行政院)/)||[''])[0];
   const L=t.split(/\n/).map(x=>x.trim()).filter(Boolean);let headline='';
   for(let i=0;i<L.length;i++){const x=L[i];if(x.length<10||/[：:]/.test(x)||/新聞稿|新聞資料|日期|單位|聯絡|電話/.test(x))continue;headline=x;if(/[，、]$/.test(x)&&L[i+1]&&!/[：:]/.test(L[i+1]))headline+=L[i+1];break;}
   const lines=[headline];
-  return {cats,scores:sc.map(x=>({c:x.c,hits:x.hits.slice(0,6)})),laws:[...laws.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0]),date,source:src,headline:lines[0]||'',
+  return {cats,scores:sc.map(x=>({c:x.c,hits:x.hits.slice(0,6)})),laws:laws,date,source:src,headline:lines[0]||'',
     kw:[...new Set(sc.flatMap(x=>x.hits).filter(k=>k.length>=3))].slice(0,12)};
 }
 function relatedQs(an){
@@ -1787,6 +1824,10 @@ $('#main').addEventListener('click',async e=>{
   if((b=t.closest('[data-pmore]'))){const bd=b.previousElementSibling;const o=bd.classList.toggle('clip');b.textContent=o?'展開全文':'收合';return;}
   if((b=t.closest('[data-pfdl]'))){const [id,i]=b.dataset.pfdl.split('|');const p=postOf('m',id),f=p.files[+i];b.disabled=true;try{const {data,error}=await SB.storage.from('shared').download(f.path);if(error)throw error;saveBlob(f.name||'附件',data);}catch(err){toast('下載失敗：'+(err.message||err));}b.disabled=false;return;}
   if((b=t.closest('[data-etag]'))){b.classList.toggle('on');return;}
+  if((b=t.closest('[data-reana]'))){const p=postOf('m',b.dataset.reana);b.disabled=true;b.textContent='分析中…';
+    try{let txt=(p.title||'')+'\n'+(p.body||'');for(const f of p.files||[]){const {data,error}=await SB.storage.from('shared').download(f.path);if(error)continue;txt+='\n'+(await fileText(new File([data],f.name||'x')));}
+      LAWS_CUR=await lawList();const an=analyzeText(txt);const {error}=await SB.from('materials').update({analysis:an,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)throw error;p.analysis=an;toast('已重新分析');render();}
+    catch(x){toast('分析失敗：'+(x.message||x));b.disabled=false;b.textContent='重新分析附件';}return;}
   if((b=t.closest('[data-relq]'))){S.route={v:'set',kind:'ids',ids:b.dataset.relq.split(','),mode:'quiz',title:'時事相關考古題',sub:'依時事資料中的法規與關鍵字找出的題目。'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);return;}
   if((b=t.closest('[data-pdl]'))){const [k,id]=b.dataset.pdl.split('|');const p=postOf(k,id);b.disabled=true;try{const {data,error}=await SB.storage.from('shared').download(p.file_path);if(error)throw error;saveBlob(p.file_name||'附件',data);}catch(err){toast('下載失敗：'+(err.message||err));}b.disabled=false;return;}
   if((b=t.closest('[data-pedit]'))){b.closest('.post').querySelector('.pedit').classList.toggle('hidden');return;}
