@@ -823,6 +823,8 @@ async function pageFigs(page,OL,items,rows,pno){
     const inside=tb.filter(t=>t.x0<r.x1&&t.x1>r.x0&&t.y0<r.y1&&t.y1>r.y0);
     const itx=inside.map(t=>t.s).join('');
     if(/代號|頁次|座號/.test(itx)&&h<60)continue;
+    // 頁首（考試名稱、代號、頁次）一律不裁
+    if(r.y0>vy1-PH*0.16&&(/代號|頁次|考試|試題|等\s*別|類\s*科|科\s*目/.test(itx)||!r.img))continue;
     // 只有框線、裡面是一般段落文字（例如題目外框）就不裁
     if(!r.img&&inside.length&&itx.replace(/\s/g,'').length>w*h/150&&r.n<4)continue;
     // 由一行行「文字圖片」組成的區塊：左右延伸到同一行的文字，避免只裁到半行
@@ -846,12 +848,19 @@ async function pageFigs(page,OL,items,rows,pno){
     if(W<20||H<20)continue;
     const data=cx.getImageData(X,Y,W,H).data;let ink=0;for(let k=0;k<data.length;k+=16)if(data[k]<200||data[k+1]<200||data[k+2]<200)ink++;
     if(ink/(data.length/16)<(r.txt?0.003:0.01))continue;
-    const c2=document.createElement('canvas');c2.width=W;c2.height=H;c2.getContext('2d').drawImage(cv,X,Y,W,H,0,0,W,H);
+    // 修邊：上下邊緣被順帶截到的半行文字、頁碼等細小文字切掉（窄的標籤如 (A) 保留）
+    let T=0,B=H;if(!r.txt&&!(r.img&&r.mh<22)){const ink=y=>{let n=0,x0=W,x1=0;for(let x=0;x<W;x+=2){const k=(y*W+x)*4;if(data[k]<200||data[k+1]<200||data[k+2]<200){n++;if(x<x0)x0=x;x1=x;}}return n?x1-x0:-1;};
+      const rw=[];for(let y=0;y<H;y++)rw.push(ink(y));const segs=[];let st=-1,wd=0;
+      for(let y=0;y<=H;y++){const v=y<H?rw[y]:-1;if(v>=0){if(st<0){st=y;wd=0;}wd=Math.max(wd,v);}else if(st>=0){segs.push({a:st,b:y,w:wd});st=-1;}}
+      const small=g=>(g.b-g.a)<44&&g.w>W*0.45;
+      while(segs.length>1&&small(segs[0])){segs.shift();}while(segs.length>1&&small(segs[segs.length-1])){segs.pop();}
+      if(segs.length){T=Math.max(0,segs[0].a-6);B=Math.min(H,segs[segs.length-1].b+6);}}
+    const c2=document.createElement('canvas');c2.width=W;c2.height=B-T;c2.getContext('2d').drawImage(cv,X,Y+T,W,B-T,0,0,W,B-T);
     const blob=await new Promise(res=>c2.toBlob(res,'image/png'));if(!blob)continue;
     // 區塊上方最近的幾行文字（用來判斷屬於哪一題）；區塊內的文字也記下來
     const above=rows.filter(rw=>rw.y>r.y1-2).sort((x,y)=>x.y-y.y).slice(0,8).map(rw=>rw.items.map(it=>it.s).join(''));
     const inner=rows.filter(rw=>rw.y<=r.y1&&rw.y>=r.y0).map(rw=>rw.items.map(it=>it.s).join(''));
-    out.push({p:pno,y:r.y1,blob,w:W,h:H,above,inner,txt:!!r.txt});}
+    out.push({p:pno,y:r.y1,blob,w:W,h:B-T,above,inner,txt:!!r.txt});}
   return out;
 }
 /* 附圖對應題號：用區塊上方（或區塊內）的文字片段，在題目文字中找出所在的題目 */
