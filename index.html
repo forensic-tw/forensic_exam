@@ -236,7 +236,7 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 .dlg h3{margin:0;font-size:1.15rem}
 .dprev{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;white-space:pre-wrap;max-height:140px;overflow:auto;font-size:.92rem}
 .dq{font-weight:600}
-.xck{display:block;margin:6px 0;font-size:15px;cursor:pointer}.xck input{margin-right:6px;transform:scale(1.15)}.xhint{min-height:1.4em;margin-top:6px}.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xck{display:block;margin:6px 0;font-size:15px;cursor:pointer}.xck input{margin-right:6px;transform:scale(1.15)}.xhint{min-height:1.4em;margin-top:6px}.danger-btn{background:#c0392b;color:#fff;border-color:#c0392b}.danger-btn:hover{background:#a93226}.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dbtns .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px}
 .dbtns .sub{font-size:.78rem;font-weight:400;opacity:.85}
 .hist .hday{font-weight:700;color:var(--muted);font-size:.85rem;margin:14px 0 4px}
@@ -283,7 +283,7 @@ ul.optl.show li.mywrong{color:var(--bad)}
   <div class="top">
     <button class="btn sm" id="tog" aria-label="收合或展開目錄">☰ 目錄</button>
     <button class="btn sm hidden" id="back" aria-label="返回上一頁" title="返回上一頁（也可用瀏覽器的返回鍵）" disabled>← 返回</button>
-    <h1>鑑識特考題資料庫</h1>
+    <h1>鑑識特考資料庫</h1>
     <div class="acct hidden" id="acct"><button class="btn sm acct-btn" id="acctBtn" aria-expanded="false">帳號 ▾</button><div class="acct-menu hidden" id="who"></div></div>
   </div>
   <div class="wrap" id="main"></div>
@@ -1679,7 +1679,9 @@ async function edClick(e,box,qid){
   if(e.target.closest('[data-tedit]')){const t=box.querySelector('.ted');t.classList.toggle('hidden');S.tedOpen=t.classList.contains('hidden')?null:qid;fillFigs(t);if(!t.classList.contains('hidden'))t.querySelector('textarea').focus();return true;}
   if(e.target.closest('[data-tcancel]')){box.querySelector('.ted').classList.add('hidden');S.tedOpen=null;return true;}
   const ft=e.target.closest('[data-figtog]');
-  if(ft){const q=qById(qid),f=fileOf(q.fid);if(!f||!f.meta)return true;const k=ft.dataset.figtog;const h=new Set(f.meta.figHide||[]);const del=!h.has(k);del?h.add(k):h.delete(k);
+  if(ft){const q=qById(qid),f=fileOf(q.fid);if(!f||!f.meta)return true;const k=ft.dataset.figtog;const h=new Set(f.meta.figHide||[]);const del=!h.has(k);
+    if(del&&!await askConfirm('確定刪除這張附圖？','刪除後不會顯示，也不會匯出到 Word／PDF。之後可以在「修改文字」按「還原」恢復。'))return true;
+    del?h.add(k):h.delete(k);
     const m={...f.meta,figHide:[...h]};ft.disabled=true;const {error}=await SB.from('files').update({meta:m}).eq('id',f.id);
     if(error){ft.disabled=false;toast('儲存失敗：'+error.message);return true;}f.meta=m;toast(del?'已刪除附圖':'已還原附圖');S.tedOpen=qid;render();return true;}
   if(e.target.closest('[data-tsave]')||e.target.closest('[data-trevert]')){const q=qById(qid);const t=box.querySelector('.ted');
@@ -1687,7 +1689,7 @@ async function edClick(e,box,qid){
     if(!txt.trim()){t.querySelector('.err').textContent='題目文字不能空白';return true;}
     e.target.disabled=true;if(await saveEdit(q,txt)){S.tedOpen=null;toast(q.orig!=null?'已儲存修改':'已還原為原始文字');render();}else e.target.disabled=false;return true;}
   const qd=e.target.closest('[data-qdel]');
-  if(qd){if(qd.dataset.c!=='1'){qd.dataset.c='1';qd.textContent='確定刪除？（再按一次）';setTimeout(()=>{if(qd.isConnected){qd.dataset.c='';qd.textContent='刪除此題';}},4000);return true;}
+  if(qd){const q=qById(qid);if(!await askConfirm('確定刪除這一題？',(q?(q.year?q.year+' 年 ':'')+q.subject+' '+qLabel(q)+'\n':'')+'刪除後不會出現在題庫中，可在「匯入紀錄 → 已刪除的題目」復原。'))return true;
     if(await setDeleted(qid,true)){toast('已刪除此題，可在「匯入紀錄 → 已刪除的題目」復原');render();}return true;}
   if(e.target.closest('[data-edit]')){box.querySelector('.ed').classList.toggle('hidden');return true;}
   const ch=e.target.closest('[data-c]');if(ch){ch.classList.toggle('on');return true;}
@@ -1759,6 +1761,14 @@ function quizView(el,list){
   const es=$('#esub');if(es)es.onclick=()=>{const body=(sa.value||'').trim();if(!body){toast('請先寫下答案');sa.focus();return;}submitDialog(q,body,c);};
   $('#shuf').onclick=()=>{const cur=Z.ids[Z.pos],rest=Z.ids.slice(Z.pos+1),done=Z.ids.slice(0,Z.pos+1);if(!Z.shuf)Z.orig=Z.orig||list.map(x=>x.qid);Z.ids=done.concat(Z.shuf?rest.sort((a,b)=>Z.orig.indexOf(a)-Z.orig.indexOf(b)):shuffle(rest));Z.shuf=!Z.shuf;render();};
 }
+/* 刪除前的確認視窗：回傳 true（確定）或 false（取消） */
+function askConfirm(title,msg,ok){return new Promise(res=>{const old=$('#cdlg');if(old)old.remove();
+  const d=document.createElement('div');d.id='cdlg';d.className='mask';
+  d.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cdt"><h3 id="cdt">'+esc(title)+'</h3>'+(msg?'<div class="note" style="white-space:pre-wrap">'+esc(msg)+'</div>':'')+'<div class="actions" style="justify-content:flex-end;margin-top:8px"><button class="btn sm" data-no>取消</button><button class="btn sm danger-btn" data-yes>'+esc(ok||'確定刪除')+'</button></div></div>';
+  document.body.appendChild(d);const done=v=>{d.remove();document.removeEventListener('keydown',key);res(v);};
+  const key=e=>{if(e.key==='Escape')done(false);};document.addEventListener('keydown',key);
+  d.onclick=e=>{if(e.target===d||e.target.closest('[data-no]'))done(false);else if(e.target.closest('[data-yes]'))done(true);};
+  setTimeout(()=>{const b=d.querySelector('[data-no]');if(b)b.focus();},0);});}
 /* 申論題提交：彈出視窗選擇具名或匿名 */
 function submitDialog(q,body,c){
   const old=$('#sdlg');if(old)old.remove();
@@ -1794,11 +1804,11 @@ function vFiles(m){
   {const q=m.querySelector('#fq');q.oninput=()=>{F.q=q.value;clearTimeout(F.tm);F.tm=setTimeout(()=>{render();const n=$('#fq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},250);};
    m.querySelector('#ft').onchange=e=>{F.t=e.target.value;render();};
    m.querySelector('#fall').onchange=e=>{for(const f of rows){if(e.target.checked)F.sel.add(f.id);else F.sel.delete(f.id);}render();};
-   const fd=m.querySelector('#fdel');fd.onclick=async()=>{if(fd.dataset.c!=='1'){fd.dataset.c='1';fd.textContent='確定刪除 '+F.sel.size+' 筆？（再按一次）';return;}
+   const fd=m.querySelector('#fdel');fd.onclick=async()=>{if(!await askConfirm('確定刪除選取的 '+F.sel.size+' 筆匯入紀錄？','考卷檔案與其中的題目都會從共用題庫刪除，無法復原。'))return;
      fd.disabled=true;const ids=[...F.sel];let ok=0;for(const [i,id] of ids.entries()){const f=fileOf(id);if(!f)continue;fd.textContent='刪除中 '+(i+1)+' / '+ids.length+'…';if(await deleteFile(f)){ok++;F.sel.delete(id);}}
      toast('已刪除 '+ok+' 筆');render();};}
   m.addEventListener('change',e=>{const c=e.target.closest('[data-fs]');if(!c)return;if(c.checked)F.sel.add(c.dataset.fs);else F.sel.delete(c.dataset.fs);const fd=m.querySelector('#fdel');fd.disabled=!F.sel.size;fd.dataset.c='';fd.textContent='刪除選取（'+F.sel.size+'）';const fa=m.querySelector('#fall');fa.checked=rows.length&&rows.every(f=>F.sel.has(f.id));});
-  m.onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='確定刪除？';return;}b.disabled=true;if(await deleteFile(fileOf(b.dataset.del))){toast('已從共用題庫刪除');render();}};
+  m.onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;{const f0=fileOf(b.dataset.del);if(!await askConfirm('確定刪除這份考卷？',(f0?baseName(f0.name)+'\n':'')+'考卷檔案與其中的題目都會從共用題庫刪除，無法復原。'))return;}b.disabled=true;if(await deleteFile(fileOf(b.dataset.del))){toast('已從共用題庫刪除');render();}};
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-qrestore]');if(!b)return;b.disabled=true;if(await setDeleted(b.dataset.qrestore,false)){toast('已復原');render();}});
   m.onchange=async e=>{const yi=e.target.closest('[data-yf]');if(yi){const f=fileOf(yi.dataset.yf),v=yi.value.trim();const y=v?parseInt(v,10):null;if(v&&!okYear(y)){toast('年度請填 80–150 的民國年');yi.value=fileYear(f)||'';return;}const meta=Object.assign({},f.meta);if(y&&y!==(yearFromName(f.name)||meta.year))meta.yearOv=y;else delete meta.yearOv;if(!y)delete meta.yearOv;const {error}=await SB.from('files').update({meta}).eq('id',f.id);if(error){toast('儲存失敗：'+error.message);return;}f.meta=meta;toast('已更新年度');render();return;}
     const sel=e.target.closest('[data-sf]');if(!sel)return;const fid=sel.dataset.sf,f=fileOf(fid);delete S.subjOv[fid];const auto=subjOf(f);await saveSubjOv(fid,sel.value===auto?null:sel.value);render();};
@@ -2177,7 +2187,7 @@ $('#main').addEventListener('click',async e=>{
   if((b=t.closest('[data-pdl]'))){const [k,id]=b.dataset.pdl.split('|');const p=postOf(k,id);b.disabled=true;try{const {data,error}=await SB.storage.from('shared').download(p.file_path);if(error)throw error;saveBlob(p.file_name||'附件',data);}catch(err){toast('下載失敗：'+(err.message||err));}b.disabled=false;return;}
   if((b=t.closest('[data-pedit]'))){b.closest('.post').querySelector('.pedit').classList.toggle('hidden');return;}
   if((b=t.closest('[data-prev]'))){const [k,id]=b.dataset.prev.split('|');const {error}=await SB.from(tblOf(k)).update({reviewed:true}).eq('id',id);if(error){toast('操作失敗：'+error.message);return;}postOf(k,id).reviewed=true;render();return;}
-  if((b=t.closest('[data-pdel]'))){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='確定刪除？';return;}const [k,id]=b.dataset.pdel.split('|');const p=postOf(k,id);b.disabled=true;
+  if((b=t.closest('[data-pdel]'))){if(!await askConfirm('確定刪除這則資料？','刪除後無法復原，附件也會一併刪除。'))return;const [k,id]=b.dataset.pdel.split('|');const p=postOf(k,id);b.disabled=true;
     {const paths=k==='m'&&p.files&&p.files.length?p.files.map(f=>f.path):(p.file_path?[p.file_path]:[]);if(paths.length)await SB.storage.from('shared').remove(paths);}
     const {error}=await SB.from(tblOf(k)).delete().eq('id',id);if(error){toast('刪除失敗：'+error.message);b.disabled=false;return;}
     if(k==='m')S.mats=S.mats.filter(x=>x.id!==id);else S.sas=S.sas.filter(x=>x.id!==id);toast('已刪除');render();return;}
@@ -2368,7 +2378,7 @@ function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList
 function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
 function showLogin(){
   shell(false);$('#who').textContent='';$('#acct').classList.add('hidden');
-  $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考題資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記錄帳號</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
+  $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記錄帳號</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
   $('#glogin').onclick=async()=>{const {error}=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('#lerr').textContent='登入失敗：'+error.message;};
 }
 /* 等待管理者批准 */
