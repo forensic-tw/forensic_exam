@@ -22,7 +22,7 @@ aside h2{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.06e
 @media (prefers-color-scheme:dark){.nav-a.on{color:#111}}
 .nav-a .c{font-size:.75rem;color:var(--muted);flex:0 0 auto}
 .nav-a.on .c{color:inherit;opacity:.85}
-.nav-a.dim{opacity:.5}.qfigs{margin:8px 0;display:flex;flex-wrap:wrap;gap:8px}.qfigs img{border:1px solid var(--line);border-radius:6px;background:#fff}.smark{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#fde8d8;color:#a14a12;font-size:.72rem;line-height:1.5;vertical-align:1px}.nav-a.subc{padding-left:24px;font-size:.86rem}.nav-a.subc span:first-child::before{content:'└ ';color:var(--mut,#999)}
+.nav-a.dim{opacity:.5}.qfigs{margin:8px 0;display:flex;flex-wrap:wrap;gap:8px}.figed{margin-top:10px;display:flex;flex-direction:column;gap:6px}.figedi{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px}.figedi.off img{opacity:.3}.qfigs img{border:1px solid var(--line);border-radius:6px;background:#fff}.smark{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#fde8d8;color:#a14a12;font-size:.72rem;line-height:1.5;vertical-align:1px}.nav-a.subc{padding-left:24px;font-size:.86rem}.nav-a.subc span:first-child::before{content:'└ ';color:var(--mut,#999)}
 aside details{margin:0}
 aside .sidetop{display:flex;flex-direction:column;gap:2px}
 aside .sidetg{display:flex;gap:10px;justify-content:flex-end;padding:2px 8px 0;font-size:.78rem}
@@ -755,13 +755,14 @@ async function pdfLines(buf,opt){
     /* 有些考卷把部分文字（選項、①②、算式）畫成圖片，文字層讀不到：一頁 8 張以上小圖就記下來，提醒人工校對 */
     let OL=null;try{OL=await page.getOperatorList();const O=pdfjsLib.OPS;let n=0;for(const f of OL.fnArray)if(f===O.paintImageMaskXObject||f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintSolidColorImageMask)n++;if(n>=8)LAST_IMGTXT+=n;}catch(e){}
     const items=fixGarbled(tc.items,FIX,streams);
+    if(OL){try{items.push(...glyphItems(page,OL,items));}catch(e){console.warn('glyph',e);}}
     const rows=[];
     for(const it of items){
       if(!it.str||!it.str.trim()&&!it.str.length)continue;
       const x=it.transform[4],y=it.transform[5],fs=Math.hypot(it.transform[2],it.transform[3])||10;
       let row=rows.find(r=>Math.abs(r.y-y)<fs*0.45);
       if(!row){row={y,items:[]};rows.push(row);}
-      row.items.push({x,w:it.width,s:it.str,fs,ocr:!!it.ocr});
+      row.items.push({x,w:it.width,s:it.str,fs,ocr:!!it.ocr,gl:!!it.glyph});
     }
     rows.sort((a,b)=>b.y-a.y);
     if(opt.figs&&OL){try{const fg=await pageFigs(page,OL,tc.items,rows,p);LAST_FIGS.push(...fg);}catch(e){console.warn('figs',e);}}
@@ -771,7 +772,10 @@ async function pdfLines(buf,opt){
       if(prevY!==null&&med&&prevY-r.y>med*1.55&&lines.length&&lines[lines.length-1]!==GAP)lines.push(GAP);
       prevY=r.y;
       r.items.sort((a,b)=>a.x-b.x);
-      {const vis=r.items.filter(it=>it.s.trim()),nat=vis.filter(it=>!it.ocr);if(nat.length)LAST_LAYOUT.push({p,y:r.y,x:nat[0].x,fs:nat[0].fs,its:vis.map(it=>({x:it.x,w:it.w,s:it.s,ocr:it.ocr}))});}
+      {const vis=r.items.filter(it=>it.s.trim()),nat=vis.filter(it=>!it.ocr&&!it.gl);
+        // 字形轉回的文字（gl）只補文字，不影響版面判斷：列的起點用一般文字；整列都是字形時，選項標記 (A) 之後才算起點
+        const g0=vis.find(it=>it.gl),gx=g0?(/^[(（][A-E][)）]$/.test(g0.s)?g0.x+g0.w:g0.x):null,x=nat.length?(gx!==null&&g0.x<nat[0].x?Math.min(nat[0].x,gx):nat[0].x):gx;
+        if(x!==null)LAST_LAYOUT.push({p,y:r.y,x,fs:nat.length?nat[0].fs:g0.fs,its:vis.map(it=>({x:it.x,w:it.w,s:it.s,ocr:it.ocr,gl:it.gl}))});}
       let s='',end=null;const its=r.items;
       const isMk=t=>/^\s*(?:[\uE000-\uF8FF]|[(（][A-DＡ-Ｄ][)）]|[ⒶⒷⒸⒹ])/.test(t);
       const BL=' ____ ';
@@ -791,6 +795,84 @@ async function pdfLines(buf,opt){
 }
 /* ===== 版面切題：題號與選項標記都是圖形（不是文字）的舊考卷（如 92 年） =====
    依縮排判斷：題幹從固定的 x 位置開始，選項縮排得較深，同一列多個選項之間有大段空白。 */
+/* 字形比對：把考卷中畫成小圖的 (A)–(D)、(一)–(十)、①–⑳ 轉回文字 */
+const GLYPH={tpl:null};
+function glyphVec(src,w,h,useAlpha){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
+  if(src instanceof ImageData)x.putImageData(src,0,0);else x.drawImage(src,0,0);
+  const d=x.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;
+  const on=(i)=>useAlpha?d[i+3]>100:(d[i+3]>100&&(d[i]+d[i+1]+d[i+2])<384);
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(on((y*w+xx)*4)){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(x1<0)return null;const bw=x1-x0+1,bh=y1-y0+1,N=20;
+  const c2=document.createElement('canvas');c2.width=N;c2.height=N;const x2=c2.getContext('2d',{willReadFrequently:true});
+  x2.imageSmoothingEnabled=true;
+  // 只取有墨的部分，等比例縮放置中
+  const sc=N/Math.max(bw,bh),dw=bw*sc,dh=bh*sc;
+  const tmp=document.createElement('canvas');tmp.width=bw;tmp.height=bh;const tx=tmp.getContext('2d');
+  const id=x.getImageData(x0,y0,bw,bh);if(!useAlpha){for(let i=0;i<id.data.length;i+=4){const v=(id.data[i+3]>100&&(id.data[i]+id.data[i+1]+id.data[i+2])<384)?255:0;id.data[i]=id.data[i+1]=id.data[i+2]=0;id.data[i+3]=v;}}
+  tx.putImageData(id,0,0);x2.drawImage(tmp,(N-dw)/2,(N-dh)/2,dw,dh);
+  const e=x2.getImageData(0,0,N,N).data,v=new Float32Array(N*N);let m=0;for(let i=0;i<N*N;i++){v[i]=e[i*4+3]/255;m+=v[i];}m/=N*N;
+  let s=0;for(let i=0;i<N*N;i++){v[i]-=m;s+=v[i]*v[i];}s=Math.sqrt(s)||1;for(let i=0;i<N*N;i++)v[i]/=s;
+  return {v,ar:bw/bh};
+}
+function glyphTemplates(){
+  if(GLYPH.tpl)return GLYPH.tpl;const out=[];
+  const C=[];for(const L of 'ABCDE')C.push({ch:'('+L+')',draw:['('+L+')']});
+  const cn='一二三四五六七八九十';for(let i=0;i<10;i++)C.push({ch:'('+cn[i]+')',draw:['('+cn[i]+')',String.fromCharCode(0x3220+i)]});
+  for(let i=0;i<20;i++)C.push({ch:String.fromCharCode(0x2460+i),draw:[String.fromCharCode(0x2460+i)]});
+  const fonts=['serif','"PMingLiU","MingLiU","Noto Serif CJK TC","Noto Serif TC",serif','"DFKai-SB","BiauKai","標楷體",serif','"Times New Roman",serif'];
+  for(const c of C)for(const t of c.draw)for(const f of fonts){
+    const cv=document.createElement('canvas');cv.width=160;cv.height=80;const x=cv.getContext('2d');x.font='56px '+f;x.fillStyle='#000';x.textBaseline='middle';
+    // 括號字母：縮小字距，模擬考選部的緊湊造字
+    x.fillText(t,8,40);const g=glyphVec(cv,160,80,false);if(g)out.push({ch:c.ch,...g});}
+  return GLYPH.tpl=out;
+}
+function glyphMatch(bitmap,w,h){
+  const g=glyphVec(bitmap,w,h,true);if(!g)return null;const T=glyphTemplates();
+  const best=new Map();for(const t of T){let s=0;for(let i=0;i<g.v.length;i++)s+=g.v[i]*t.v[i];s-=Math.abs(Math.log(g.ar/t.ar))*0.25;if(!best.has(t.ch)||best.get(t.ch)<s)best.set(t.ch,s);}
+  const r=[...best.entries()].sort((a,b)=>b[1]-a[1]);return {ch:r[0][0],s:r[0][1],s2:r[1][1],ch2:r[1][0]};
+}
+
+/* 頁面上每個小圖的位置（PDF 座標），含物件 id */
+function imgPaints(OL){
+  const O=pdfjsLib.OPS,mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  let ctm=[1,0,0,1,0,0];const st=[],out=[];
+  for(let i=0;i<OL.fnArray.length;i++){const f=OL.fnArray[i],a=OL.argsArray[i];
+    if(f===O.save)st.push(ctm);else if(f===O.restore)ctm=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)ctm=mul(ctm,a);
+    else if(f===O.paintFormXObjectBegin){st.push(ctm);if(a&&a[0])ctm=mul(ctm,a[0]);}else if(f===O.paintFormXObjectEnd)ctm=st.pop()||[1,0,0,1,0,0];
+    else if(f===O.paintImageMaskXObject&&a&&a[0]&&typeof a[0].data==='string'){const xs=[ctm[4],ctm[4]+ctm[0],ctm[4]+ctm[2],ctm[4]+ctm[0]+ctm[2]],ys=[ctm[5],ctm[5]+ctm[1],ctm[5]+ctm[3],ctm[5]+ctm[1]+ctm[3]];
+      out.push({id:a[0].data,w:a[0].width,h:a[0].height,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)});}}
+  return out;
+}
+/* 把畫成小圖的 (A)–(D)、①–⑳、(一)–(十) 轉成文字項目，插回該行文字中
+   ①②、(一)：字形比對（分數夠高且與第二名差距夠大才採用）
+   (A)–(D)：同一行分成 4 組選項時，各組第一個小圖依左到右就是 A、B、C、D（以位置投票，不靠字型） */
+function glyphItems(page,OL,texts){texts=texts||[];
+  const P=imgPaints(OL).filter(g=>{const h=g.y1-g.y0,w=g.x1-g.x0;return h>4&&h<22&&w>3&&w<40&&g.w<=160&&g.h<=160;});
+  if(!P.length)return [];
+  const ids=[...new Set(P.map(g=>g.id))],rec=new Map();
+  for(const id of ids){let o=null;try{o=page.objs.get(id);}catch(e){}if(!o||!o.bitmap)continue;const m=glyphMatch(o.bitmap,o.width,o.height);if(m)rec.set(id,m);}
+  // 依行分組，再依間距分成選項組
+  const rows=[];for(const g of P.slice().sort((a,b)=>a.x0-b.x0)){const r=rows.find(r=>Math.min(r.y1,g.y1)-Math.max(r.y0,g.y0)>(g.y1-g.y0)*0.5);if(r){r.g.push(g);r.y0=Math.min(r.y0,g.y0);r.y1=Math.max(r.y1,g.y1);}else rows.push({y0:g.y0,y1:g.y1,g:[g]});}
+  const vote=new Map(),add=(id,L)=>{if(!vote.has(id))vote.set(id,{});const v=vote.get(id);v[L]=(v[L]||0)+1;};
+  const isCirc=id=>{const m=rec.get(id);return m&&/^[\u2460-\u2473]$/.test(m.ch)&&m.s>=0.6;};
+  for(const r of rows){const gs=[];for(const g of r.g){const l=gs[gs.length-1];const gw=g.x1-g.x0;if(l&&g.x0-l.x1<gw*1.6)l.items.push(g);else gs.push({x1:g.x1,items:[g]});if(gs.length)gs[gs.length-1].x1=g.x1;}
+    const heads=gs.map(x=>x.items[0]).filter(g=>!isCirc(g.id));
+    if(heads.length===4&&new Set(heads.map(g=>g.id)).size===4)heads.forEach((g,i)=>add(g.id,'ABCD'[i]));
+    else if(heads.length===2&&new Set(heads.map(g=>g.id)).size===2)heads.forEach((g,i)=>add(g.id,i?'BD':'AC'));}
+  const map=new Map();
+  for(const [id,v] of vote){let best=null,n=0;for(const k of Object.keys(v)){const c=v[k]*(k.length===1?3:1);if(c>n){n=c;best=k;}}
+    if(best&&best.length===2){const m=rec.get(id);const ch=m&&m.ch.match(/^\(([A-E])\)$/);best=ch&&best.includes(ch[1])?ch[1]:null;}
+    if(best)map.set(id,'('+best+')');}
+  // 同一頁裡兩個圖對到同一個字母就不採用
+  const cnt={};for(const v of map.values())cnt[v]=(cnt[v]||0)+1;for(const [id,v] of [...map])if(cnt[v]>1)map.delete(id);
+  for(const [id,m] of rec){if(map.has(id))continue;if(/^[\u2460-\u2473]$/.test(m.ch)&&m.s>=0.6&&m.s-m.s2>=0.04)map.set(id,m.ch);else if(/^\([一二三四五六七八九十]\)$/.test(m.ch)&&m.s>=0.62&&m.s-m.s2>=0.06)map.set(id,m.ch);}
+  const out=[];for(const g of P){const ch=map.get(g.id);if(!ch)continue;const h=g.y1-g.y0;
+    if(out.some(o=>Math.abs(o.transform[4]-g.x0)<h*0.3&&Math.abs(o.transform[5]-(g.y0+h*0.12))<h*0.3))continue;   // 同一位置重複繪製
+    if(texts.some(t=>{const tx=t.transform[4],ty=t.transform[5],fs=Math.hypot(t.transform[2],t.transform[3])||10,tw=t.width||fs;return t.str&&t.str.trim()&&tx<g.x1-1&&tx+tw>g.x0+1&&ty>g.y0-fs*0.6&&ty<g.y1;}))continue;   // 文字層已經有字
+    out.push({str:ch,transform:[h,0,0,h,g.x0,g.y0+h*0.12],width:g.x1-g.x0,glyph:true});}
+  return out;
+}
 let LAST_LAYOUT=null,LAST_IMGTXT=0,LAST_FIGS=[];
 /* ===== 附圖：自動裁切考卷中的圖片、圖表與框線表格，貼到對應的題目 =====
    依 PDF 繪圖指令找出圖片與線條的範圍，合併成區塊；太小的（一行字大小）略過。
@@ -815,18 +897,29 @@ async function pageFigs(page,OL,items,rows,pno){
   // 文字方塊（PDF 座標）
   const tb=items.filter(it=>it.str&&it.str.trim()).map(it=>{const x=it.transform[4],y=it.transform[5],fs=Math.hypot(it.transform[2],it.transform[3])||10;return {x0:x,x1:x+(it.width||fs),y0:y-fs*0.2,y1:y+fs*0.85,s:it.str};});
   const regs=[];
-  // 單行的「文字圖片」（例如畫成圖的選項列）：上下相鄰的合併成一塊，標記為 txt，之後只貼到選項讀不完整的題目
-  let sm=bs.filter(r=>r.img&&r.mh<22&&(r.y1-r.y0)<28&&(r.x1-r.x0)>=8).map(r=>({...r}));
-  for(const r of sm){for(const t of tb){const cy=(t.y0+t.y1)/2;if(cy>r.y0&&cy<r.y1){r.x0=Math.min(r.x0,t.x0);r.x1=Math.max(r.x1,t.x1);}}}
+  // 「文字圖片」：選項、①②③ 或整題畫成圖片。逐行找出「整行都是圖片、幾乎沒有文字」的行，
+  // 同一題相鄰的行併成一塊（遇到一般文字行、往左凸出的新題幹或題號就分開），標記 txt，之後只補給內容讀不完整的題目
   const U=(o,b)=>{o.x0=Math.min(o.x0,b.x0);o.y0=Math.min(o.y0,b.y0);o.x1=Math.max(o.x1,b.x1);o.y1=Math.max(o.y1,b.y1);};
   const mergeBy=(arr,ok)=>{let c=true;while(c){c=false;const o2=[];for(const b of arr){const o=o2.find(x=>ok(x,b));if(o){U(o,b);c=true;}else o2.push(b);}arr=o2;}return arr;};
-  // 同一行的合併
-  sm=mergeBy(sm,(x,b)=>Math.min(x.y1,b.y1)-Math.max(x.y0,b.y0)>Math.min(x.y1-x.y0,b.y1-b.y0)*0.4);
-  // 上下相鄰的行合併（中間沒有一般文字行）
-  const textBetween=(x,b)=>{const lo=Math.min(x.y1,b.y1),hi=Math.max(x.y0,b.y0);return tb.some(t=>{const cy=(t.y0+t.y1)/2;return cy>lo&&cy<hi&&!sm.some(r=>cy>r.y0&&cy<r.y1);});};
-  sm=mergeBy(sm,(x,b)=>x.x0<b.x1&&b.x0<x.x1&&(Math.max(x.y0,b.y0)-Math.min(x.y1,b.y1))<14&&!textBetween(x,b));
-  for(const r of sm){if(r.x1-r.x0<30)continue;r.txt=true;regs.push(r);}
+  const smallI=boxes.filter(b=>b.k==='i'&&(b.y1-b.y0)<22&&(b.y1-b.y0)>2&&b.x1>vx0&&b.x0<vx1&&b.y1>vy0&&b.y0<vy1);
+  let irows=[];for(const b of smallI){const o=irows.find(x=>Math.min(x.y1,b.y1)-Math.max(x.y0,b.y0)>Math.min(x.y1-x.y0,b.y1-b.y0)*0.4);if(o){U(o,b);o.m.push(b);}else irows.push({x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1,m:[b]});}
+  const textRows=[],imgRows=[];
+  for(const r of irows){const tin=tb.filter(t=>{const cy=(t.y0+t.y1)/2;return cy>r.y0-1&&cy<r.y1+1;}).sort((a,b)=>a.x0-b.x0);
+    const chars=tin.map(t=>t.s).join('').replace(/\s/g,'');
+    // 圖片片段：相鄰（間隔 < 3pt）的小圖併成一段；有一段夠寬（整個選項畫成圖）或圖片佔這一行三成以上，就當成「圖片行」
+    const seg=[];for(const b of r.m.slice().sort((a,b)=>a.x0-b.x0)){const l=seg[seg.length-1];if(l&&b.x0-l.x1<3)l.x1=Math.max(l.x1,b.x1);else seg.push({x0:b.x0,x1:b.x1});}
+    const iw=seg.reduce((n,g)=>n+g.x1-g.x0,0),mxs=Math.max(...seg.map(g=>g.x1-g.x0)),ext=Math.max(r.x1,...tin.map(t=>t.x1))-Math.min(r.x0,...tin.map(t=>t.x0));
+    const cc=chars.replace(/^\d{1,3}/,'').length;if(cc>6&&mxs<40&&iw<ext*0.3&&!(seg.length>=3&&cc<=seg.length*6)){textRows.push(r);continue;}
+    for(const t of tin)U(r,t);r.num=tin.length&&/^\d{1,3}$/.test(tin[0].s.trim())&&tin[0].x0<=r.x0+1?tin[0].s.trim():null;imgRows.push(r);}
+  // 一般文字行（沒有圖片的行）也算分隔
+  const plainRow=(lo,hi)=>tb.some(t=>{const cy=(t.y0+t.y1)/2;return cy>lo&&cy<hi&&t.s.trim().length>1&&!imgRows.some(r=>cy>r.y0-1&&cy<r.y1+1);});
+  imgRows.sort((a,b)=>b.y1-a.y1);const groups=[];
+  for(const r of imgRows){const g=groups[groups.length-1];
+    if(g&&!r.num&&(g.y0-r.y1)<14&&!plainRow(r.y1,g.y0)&&!textRows.some(t=>t.y1>r.y1&&t.y0<g.y0)&&!(r.x0<g.xmin-8)){U(g,r);g.xmin=Math.min(g.xmin,r.x0);}
+    else groups.push({...r,xmin:r.x0,qno:r.num});}
+  for(const g of groups){if(g.x1-g.x0<30)continue;g.txt=true;regs.push(g);}
   for(const r of bs){const w=r.x1-r.x0,h=r.y1-r.y0;if(w<40||h<28)continue;
+    if(r.img&&r.mh<22)continue;   // 由文字圖片組成的區塊交給上面的逐行處理
     const inside=tb.filter(t=>t.x0<r.x1&&t.x1>r.x0&&t.y0<r.y1&&t.y1>r.y0);
     const itx=inside.map(t=>t.s).join('');
     if(/代號|頁次|座號/.test(itx)&&h<60)continue;
@@ -850,13 +943,19 @@ async function pageFigs(page,OL,items,rows,pno){
   await page.render({canvasContext:cx,viewport:vp}).promise;
   const out=[];
   for(const r of regs){
-    const [a,b,c,d]=vp.convertToViewportRectangle([r.x0-4,r.y0-3,r.x1+4,r.y1+2]);
+    const [a,b,c,d]=vp.convertToViewportRectangle(r.txt?[r.x0-3,r.y0-1,r.x1+3,r.y1+1]:[r.x0-4,r.y0-3,r.x1+4,r.y1+2]);
     const X=Math.max(0,Math.floor(Math.min(a,c))),Y=Math.max(0,Math.floor(Math.min(b,d))),W=Math.min(cv.width-X,Math.ceil(Math.abs(c-a))),H=Math.min(cv.height-Y,Math.ceil(Math.abs(d-b)));
     if(W<20||H<20)continue;
     const data=cx.getImageData(X,Y,W,H).data;let ink=0;for(let k=0;k<data.length;k+=16)if(data[k]<200||data[k+1]<200||data[k+2]<200)ink++;
     if(ink/(data.length/16)<(r.txt?0.003:0.01))continue;
     // 修邊：上下邊緣被順帶截到的半行文字、頁碼等細小文字切掉（窄的標籤如 (A) 保留）
-    let T=0,B=H;if(!r.txt&&!(r.img&&r.mh<22)){const ink=y=>{let n=0,x0=W,x1=0;for(let x=0;x<W;x+=2){const k=(y*W+x)*4;if(data[k]<200||data[k+1]<200||data[k+2]<200){n++;if(x<x0)x0=x;x1=x;}}return n?x1-x0:-1;};
+    let T=0,B=H;
+    if(r.txt){// 文字圖片：切掉上下被順帶截到的鄰行碎片（高度遠小於主要文字行的邊緣色塊）
+      const rowInk=y=>{for(let x=0;x<W;x+=2){const k=(y*W+x)*4;if(data[k]<200||data[k+1]<200||data[k+2]<200)return true;}return false;};
+      const segs=[];let st=-1;for(let y=0;y<=H;y++){const v=y<H&&rowInk(y);if(v&&st<0)st=y;else if(!v&&st>=0){segs.push({a:st,b:y});st=-1;}}
+      const mx=Math.max(0,...segs.map(g=>g.b-g.a));while(segs.length>1&&(segs[0].b-segs[0].a)<mx*0.45)segs.shift();while(segs.length>1&&(segs[segs.length-1].b-segs[segs.length-1].a)<mx*0.45)segs.pop();
+      if(segs.length){T=Math.max(0,segs[0].a-4);B=Math.min(H,segs[segs.length-1].b+4);}}
+    if(!r.txt&&!(r.img&&r.mh<22)){const ink=y=>{let n=0,x0=W,x1=0;for(let x=0;x<W;x+=2){const k=(y*W+x)*4;if(data[k]<200||data[k+1]<200||data[k+2]<200){n++;if(x<x0)x0=x;x1=x;}}return n?x1-x0:-1;};
       const rw=[];for(let y=0;y<H;y++)rw.push(ink(y));const segs=[];let st=-1,wd=0;
       for(let y=0;y<=H;y++){const v=y<H?rw[y]:-1;if(v>=0){if(st<0){st=y;wd=0;}wd=Math.max(wd,v);}else if(st>=0){segs.push({a:st,b:y,w:wd});st=-1;}}
       const small=g=>(g.b-g.a)<44&&g.w>W*0.45;
@@ -867,7 +966,7 @@ async function pageFigs(page,OL,items,rows,pno){
     // 區塊上方最近的幾行文字（用來判斷屬於哪一題）；區塊內的文字也記下來
     const above=rows.filter(rw=>rw.y>r.y1-2).sort((x,y)=>x.y-y.y).slice(0,8).map(rw=>rw.items.map(it=>it.s).join(''));
     const inner=rows.filter(rw=>rw.y<=r.y1&&rw.y>=r.y0).map(rw=>rw.items.map(it=>it.s).join(''));
-    out.push({p:pno,y:r.y1,blob,w:W,h:B-T,above,inner,txt:!!r.txt});}
+    out.push({p:pno,y:r.y1,blob,w:W,h:B-T,above,inner,txt:!!r.txt,qno:r.qno||null});}
   return out;
 }
 /* 附圖對應題號：用區塊上方（或區塊內）的文字片段，在題目文字中找出所在的題目 */
@@ -875,17 +974,22 @@ function assignFigs(qs,figs,pm){
   const nz=t=>clean(fixMarkers(String(t),pm)).replace(/[(（][A-DＡ-Ｄ][)）]|____/g,'').replace(/[\s\uE000-\uF8FF]/g,'');
   const qn=qs.map(q=>nz(q.text));const res=[];
   for(const f of figs.slice().sort((a,b)=>a.p-b.p||b.y-a.y)){let qi=-1;
-    for(const t of f.inner.concat(f.above)){const z=nz(t).replace(/^\d{1,3}/,'').replace(/^[一二三四五六七八九十]+、/,'');if(z.length<4)continue;
+    if(f.qno){const k=qs.map((q,i)=>q.type==='測驗'&&String(q.no)===String(f.qno)?i:-1).filter(i=>i>=0);if(k.length)qi=k[0];}
+    if(qi<0)
+{for(const t of f.inner.concat(f.above)){const z=nz(t).replace(/^\d{1,3}/,'').replace(/^[一二三四五六七八九十]+、/,'');if(z.length<4)continue;
       const keys=[z,z.slice(0,16),z.slice(-16),z.slice(0,10),z.slice(-10)];for(const k of keys){if(k.length<4)continue;const hits=qn.map((x,i)=>x.includes(k)?i:-1).filter(i=>i>=0);if(hits.length){qi=hits[hits.length-1];break;}}
-      if(qi>=0)break;}
+      if(qi>=0)break;}}
     if(qi<0)continue;const q=qs[qi];
-    if(f.txt&&!(q.type==='測驗'&&splitOpts(q.text).opts.length<4))continue;   // 文字圖片只補給選項讀不完整的題目
-    res.push({no:q.no,type:q.type,section:q.section||'',blob:f.blob,w:f.w,h:f.h,txt:f.txt||undefined,inner:f.txt?undefined:f.inner.map(nz).filter(x=>x.length>=2).slice(0,60)});}
+    if(f.txt&&!(q.type==='申論'||splitOpts(q.text).opts.length<4))continue;   // 文字圖片只補給選項讀不完整的題目
+    res.push({no:q.no,type:q.type,section:q.section||'',p:f.p,y:Math.round(f.y),blob:f.blob,w:f.w,h:f.h,txt:f.txt||undefined,inner:f.txt?undefined:f.inner.map(nz).filter(x=>x.length>=2).slice(0,60)});}
   return res;
 }
 /* 顯示附圖：從雲端下載後快取成網址 */
 const FIGURL=new Map();
-function figsOf(q){const f=fileOf(q.fid);const fs=f&&f.meta&&f.meta.figs;if(!fs)return [];return fs.filter(x=>x.no===q.no&&x.type===q.type&&(x.section||'')===(q.section||'')&&!(x.txt&&q.orig!=null));}   // 已校對文字的題目不再顯示文字圖片
+const figKey=x=>[x.no,x.type,x.section||'',x.p!=null?x.p+'@'+x.y:x.path].join('|');
+function figsAll(q){const f=fileOf(q.fid);const fs=f&&f.meta&&f.meta.figs;if(!fs)return [];return fs.filter(x=>x.no===q.no&&x.type===q.type&&(x.section||'')===(q.section||''));}
+function figHidden(q,x){const f=fileOf(q.fid);return !!(f&&f.meta&&(f.meta.figHide||[]).includes(figKey(x)));}
+function figsOf(q){return figsAll(q).filter(x=>!(x.txt&&q.orig!=null)&&!figHidden(q,x));}   // 已校對文字的題目不再顯示文字圖片
 /* 題幹中與附圖（表格）內容重複的文字行：從顯示中拿掉，附圖放在原本表格的位置；題目原文不變（搜尋與分類照常） */
 const FIGNZ=t=>String(t).replace(/[(（][A-DＡ-Ｄ一二三四五六七八九十][)）]|____/g,'').replace(/[\s\uE000-\uF8FF]/g,'');
 function stemFigs(q,stem){
@@ -907,7 +1011,7 @@ function stemHTML(q,stem,cls){const sf=stemFigs(q,stem);if(!sf.parts.some(p=>p.f
 function figHTML(q){const fs=figsOf(q);if(!fs.length)return '';return '<div class="qfigs">'+fs.map(x=>'<img data-fig="'+esc(x.path)+'" alt="附圖" width="'+Math.round(x.w*0.65)+'" style="max-width:100%;height:auto">').join('')+'</div>';}
 async function figUrl(path){if(FIGURL.has(path))return FIGURL.get(path);const pr=(async()=>{const {data,error}=await SB.storage.from('exams').download(path);if(error||!data)return '';return URL.createObjectURL(data);})();FIGURL.set(path,pr);return pr;}
 function fillFigs(root){(root||document).querySelectorAll('img[data-fig]:not([src])').forEach(async im=>{const u=await figUrl(im.dataset.fig);if(u)im.src=u;else im.replaceWith(Object.assign(document.createElement('span'),{className:'note',textContent:'（附圖載入失敗）'}));});}
-async function uploadFigs(id,figs){const meta=[];let i=0;for(const f of figs){const path='figs/'+id+'/'+(i++)+'.png';const up=await SB.storage.from('exams').upload(path,f.blob,{upsert:true,contentType:'image/png'});if(up.error)continue;FIGURL.delete(path);meta.push({path,no:f.no,type:f.type,section:f.section,w:f.w,h:f.h,txt:f.txt||undefined,inner:f.inner&&f.inner.length?f.inner:undefined});}return meta;}
+async function uploadFigs(id,figs){const meta=[];let i=0;for(const f of figs){const path='figs/'+id+'/'+(i++)+'.png';const up=await SB.storage.from('exams').upload(path,f.blob,{upsert:true,contentType:'image/png'});if(up.error)continue;FIGURL.delete(path);meta.push({path,no:f.no,type:f.type,section:f.section,p:f.p,y:f.y,w:f.w,h:f.h,txt:f.txt||undefined,inner:f.inner&&f.inner.length?f.inner:undefined});}return meta;}
 /* 一般切題與版面切題，取測驗題切得比較完整的一種（有 4–5 個選項的題數較多者） */
 /* 選項標記是圖形（抽不出 (A)(B)）但題號是文字的考卷：依版面找出每題的選項列，用空白切開各選項 */
 function fillOptsFromLayout(qs,pm){
@@ -944,7 +1048,7 @@ function layoutMC0(rows,pm,startRe){
   if(!rows||rows.length<10)return [];
   let i0=0;if(startRe){const k=rows.findIndex(r=>startRe.test(r.its.map(it=>it.s).join('')));if(k>=0)i0=k+1;}
   rows=rows.slice(i0);
-  const segsOf=(r,cols)=>{const out=[];let cur='',e=null;for(const [ii,it] of r.its.entries()){if(it.ocr&&(/^[(（]?[A-Ea-e][)）]$|^[(（].[)）]$/.test(it.s)||(ii===0&&/^\d{1,3}[.．]?$/.test(it.s))))continue;const g=e===null?0:it.x-e;
+  const segsOf=(r,cols)=>{const out=[];let cur='',e=null;for(const [ii,it] of r.its.entries()){if((it.ocr&&(/^[(（]?[A-Ea-e][)）]$|^[(（].[)）]$/.test(it.s)||(ii===0&&/^\d{1,3}[.．]?$/.test(it.s))))||(it.gl&&/^[(（][A-E][)）]$/.test(it.s)))continue;const g=e===null?0:it.x-e;
       if(e!==null&&(cols?(g>r.fs*0.8&&cols.some(c=>Math.abs(c-it.x)<=3))||g>r.fs*3:g>r.fs*0.8)){out.push(cur);cur='';}
       else if(e!==null&&g>r.fs*0.25&&/[A-Za-z0-9]$/.test(cur))cur+=' ';cur+=it.s;e=it.x+it.w;}out.push(cur);return out;};
   for(const r of rows)r.segs=segsOf(r,null);
@@ -1239,7 +1343,11 @@ async function saveEdit(q,txt){
   if(r.error){toast((/question_edits/.test(r.error.message)?'尚未啟用：請在 Supabase 執行 update_v7_題目校對.sql。':'儲存失敗：')+r.error.message);return false;}
   if(same)delete S.edits[q.qid];else S.edits[q.qid]=txt;applyEdit(q);return true;
 }
-function txtEdHTML(q){return '<div class="ted hidden"><div class="note">修改題目文字（選項請保留 (A)(B)(C)(D) 標記，各占一行較清楚）。修改後重新解析考卷也不會被覆蓋。</div><textarea class="pta tedta" rows="8">'+esc(qtext(q))+'</textarea><div class="err"></div><div class="pact"><button class="btn sm primary" data-tsave>儲存文字</button><button class="btn sm" data-tcancel>取消</button>'+(q.orig!=null?'<button class="btn sm" data-trevert>還原為原始解析文字</button>':'')+'</div>'+(q.orig!=null?'<details class="note"><summary>原始解析文字</summary><div style="white-space:pre-wrap">'+esc(qtext({text:q.orig}))+'</div></details>':'')+'</div>';}
+/* 修改文字時管理附圖：可刪除（隱藏）或還原；重新解析考卷後仍維持刪除 */
+function figEdHTML(q){const fs=figsAll(q);if(!fs.length)return '';
+  return '<div class="figed"><div class="note">附圖（'+fs.length+' 張）：按「刪除」不再顯示與匯出，可隨時還原。</div>'+fs.map(x=>{const hid=figHidden(q,x),auto=x.txt&&q.orig!=null;
+    return '<div class="figedi'+(hid?' off':'')+'"><img data-fig="'+esc(x.path)+'" alt="附圖" style="max-width:240px;max-height:120px">'+'<div>'+(auto&&!hid?'<span class="note">已校對文字，自動隱藏</span>':'')+'<button class="btn sm'+(hid?'':' danger')+'" data-figtog="'+esc(figKey(x))+'">'+(hid?'還原':'刪除')+'</button></div></div>';}).join('')+'</div>';}
+function txtEdHTML(q){return '<div class="ted'+(S.tedOpen===q.qid?'':' hidden')+'"><div class="note">修改題目文字（選項請保留 (A)(B)(C)(D) 標記，各占一行較清楚）。修改後重新解析考卷也不會被覆蓋。</div><textarea class="pta tedta" rows="8">'+esc(qtext(q))+'</textarea><div class="err"></div><div class="pact"><button class="btn sm primary" data-tsave>儲存文字</button><button class="btn sm" data-tcancel>取消</button>'+(q.orig!=null?'<button class="btn sm" data-trevert>還原為原始解析文字</button>':'')+'</div>'+figEdHTML(q)+(q.orig!=null?'<details class="note"><summary>原始解析文字</summary><div style="white-space:pre-wrap">'+esc(qtext({text:q.orig}))+'</div></details>':'')+'</div>';}
 function recompute(){
   linkAnswers();
   const fm=new Map(S.files.map(f=>[f.id,f])),fsub=new Map(),fyr=new Map();
@@ -1568,12 +1676,16 @@ function listView(el,list,editOpen){
   };
 }
 async function edClick(e,box,qid){
-  if(e.target.closest('[data-tedit]')){const t=box.querySelector('.ted');t.classList.toggle('hidden');if(!t.classList.contains('hidden'))t.querySelector('textarea').focus();return true;}
-  if(e.target.closest('[data-tcancel]')){box.querySelector('.ted').classList.add('hidden');return true;}
+  if(e.target.closest('[data-tedit]')){const t=box.querySelector('.ted');t.classList.toggle('hidden');S.tedOpen=t.classList.contains('hidden')?null:qid;fillFigs(t);if(!t.classList.contains('hidden'))t.querySelector('textarea').focus();return true;}
+  if(e.target.closest('[data-tcancel]')){box.querySelector('.ted').classList.add('hidden');S.tedOpen=null;return true;}
+  const ft=e.target.closest('[data-figtog]');
+  if(ft){const q=qById(qid),f=fileOf(q.fid);if(!f||!f.meta)return true;const k=ft.dataset.figtog;const h=new Set(f.meta.figHide||[]);const del=!h.has(k);del?h.add(k):h.delete(k);
+    const m={...f.meta,figHide:[...h]};ft.disabled=true;const {error}=await SB.from('files').update({meta:m}).eq('id',f.id);
+    if(error){ft.disabled=false;toast('儲存失敗：'+error.message);return true;}f.meta=m;toast(del?'已刪除附圖':'已還原附圖');S.tedOpen=qid;render();return true;}
   if(e.target.closest('[data-tsave]')||e.target.closest('[data-trevert]')){const q=qById(qid);const t=box.querySelector('.ted');
     const txt=e.target.closest('[data-trevert]')?qtext({text:q.orig}):t.querySelector('textarea').value.replace(/\s+$/,'');
     if(!txt.trim()){t.querySelector('.err').textContent='題目文字不能空白';return true;}
-    e.target.disabled=true;if(await saveEdit(q,txt)){toast(q.orig!=null?'已儲存修改':'已還原為原始文字');render();}else e.target.disabled=false;return true;}
+    e.target.disabled=true;if(await saveEdit(q,txt)){S.tedOpen=null;toast(q.orig!=null?'已儲存修改':'已還原為原始文字');render();}else e.target.disabled=false;return true;}
   const qd=e.target.closest('[data-qdel]');
   if(qd){if(qd.dataset.c!=='1'){qd.dataset.c='1';qd.textContent='確定刪除？（再按一次）';setTimeout(()=>{if(qd.isConnected){qd.dataset.c='';qd.textContent='刪除此題';}},4000);return true;}
     if(await setDeleted(qid,true)){toast('已刪除此題，可在「匯入紀錄 → 已刪除的題目」復原');render();}return true;}
