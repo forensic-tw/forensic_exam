@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>鑑識特考資料庫</title>
+<title>鑑識特考題資料庫</title>
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e3dfd6;--side:#efece5;
 --accent:#2f5d8a;--accent-soft:#e6eef7;--ok:#1f7a4a;--ok-soft:#e3f3ea;--bad:#b3261e;--bad-soft:#fbe7e5;
@@ -2174,9 +2174,9 @@ function vUsers(m){
   let h='<div class="toolbar"><h2 class="pg" style="margin:0">使用者管理</h2><span class="note">共 '+U.length+' 人・停用 '+nb+' 人・資料待確認 '+ni+' 人</span></div>';
   h+='<div class="toolbar"><input type="search" id="uq" placeholder="搜尋信箱、學號、姓名" value="'+esc(f.q)+'"><select id="ust"><option value="">全部</option><option value="ok"'+(f.st==='ok'?' selected':'')+'>使用中</option><option value="ban"'+(f.st==='ban'?' selected':'')+'>已停用</option><option value="issue"'+(f.st==='issue'?' selected':'')+'>資料待確認</option></select><span class="sp"></span><span class="note">已選 '+[...S.usel].filter(id=>U.some(u=>u.id===id)).length+' 人</span><button class="btn sm" id="ubanSel">停用選取</button><button class="btn sm" id="uokSel">恢復選取</button></div>';
   h+='<div class="card" style="overflow-x:auto"><table class="utbl"><tr><th><input type="checkbox" id="uall"></th><th>學號</th><th>姓名</th><th>信箱</th><th>身分／狀態</th><th>註冊時間</th><th></th></tr>'+
-    list.map(u=>{const is=userIssues(u),me=u.id===ME.id;return '<tr class="'+(u.banned?'banned':'')+'" data-uid="'+u.id+'"><td>'+(me?'':'<input type="checkbox" class="usel"'+(S.usel.has(u.id)?' checked':'')+'>')+'</td><td>'+esc(u.student_id||'')+'</td><td>'+esc(u.name||'')+'</td><td>'+esc(u.email||'')+'</td><td>'+(u.is_admin?'<span class="tag ok">管理者</span>':'')+(u.banned?'<span class="tag bad">已停用</span>':'<span class="tag">使用中</span>')+is.map(x=>'<span class="tag warn">'+x+'</span>').join('')+'</td><td class="note">'+fmtT(u.created_at)+'</td><td>'+(me?'<span class="note">（你）</span>':'<button class="lk" data-uedit>修正資料</button> <button class="lk" data-uban>'+(u.banned?'恢復使用':'停用')+'</button>')+'</td></tr>'+
+    list.map(u=>{const is=userIssues(u),me=u.id===ME.id;return '<tr class="'+(u.banned?'banned':'')+'" data-uid="'+u.id+'"><td>'+(me?'':'<input type="checkbox" class="usel"'+(S.usel.has(u.id)?' checked':'')+'>')+'</td><td>'+esc(u.student_id||'')+'</td><td>'+esc(u.name||'')+'</td><td>'+esc(u.email||'')+'</td><td>'+(u.is_admin?'<span class="tag ok">管理者</span>':'')+(u.banned?'<span class="tag bad">已停用</span>':'<span class="tag">使用中</span>')+is.map(x=>'<span class="tag warn">'+x+'</span>').join('')+'</td><td class="note">'+fmtT(u.created_at)+'</td><td>'+(me?'<span class="note">（你）</span>':'<button class="lk" data-uedit>修正資料</button> <button class="lk" data-uban>'+(u.banned?'恢復使用':'停用')+'</button> <button class="lk'+(u.is_admin?' danger':'')+'" data-uadm>'+(u.is_admin?'移除管理者':'設為管理者')+'</button>')+'</td></tr>'+
       (me?'':'<tr class="uedit hidden" data-uid2="'+u.id+'"><td></td><td colspan="6"><input class="pin" data-f="sid" value="'+esc(u.student_id||'')+'" maxlength="6" inputmode="numeric" style="width:9em"> <input class="pin" data-f="nm" value="'+esc(u.name||'')+'" style="width:12em"> <button class="btn sm primary" data-usave>儲存</button> <span class="err"></span></td></tr>');}).join('')+'</table>'+(list.length?'':'<div class="note">沒有符合的使用者。</div>')+'</div>';
-  h+='<div class="note">新註冊的使用者預設可以使用；停用後對方登入只會看到「帳號已停用」，也讀不到任何題目與資料。管理者不能停用自己；新增或移除管理者仍需在 Supabase 以 SQL 設定。</div>';
+  h+='<div class="note">新註冊的使用者預設可以使用；停用後對方登入只會看到「帳號已停用」，也讀不到任何題目與資料。管理者可以按「設為管理者」授予權限，或「移除管理者」收回；不能停用或變更自己的管理者身分。</div>';
   m.innerHTML=h;
   const upd=()=>{f.q=$('#uq').value.trim();f.st=$('#ust').value;render();};
   $('#uq').onchange=upd;$('#uq').onkeydown=e=>{if(e.key==='Enter')upd();};$('#ust').onchange=upd;
@@ -2185,6 +2185,11 @@ function vUsers(m){
   const setBan=async(ids,val)=>{ids=ids.filter(id=>id!==ME.id);if(!ids.length){toast('請先勾選使用者');return;}const {data,error}=await SB.rpc('admin_set_banned',{ids,val});if(error){toast('操作失敗：'+error.message);return;}await loadUsers();S.usel.clear();toast((val?'已停用 ':'已恢復 ')+(data??ids.length)+' 人');render();};
   $('#ubanSel').onclick=()=>setBan([...S.usel],true);$('#uokSel').onclick=()=>setBan([...S.usel],false);
   m.querySelectorAll('[data-uban]').forEach(b=>b.onclick=()=>{const id=b.closest('tr').dataset.uid;const u=U.find(x=>x.id===id);setBan([id],!u.banned);});
+  m.querySelectorAll('[data-uadm]').forEach(b=>b.onclick=async()=>{const id=b.closest('tr').dataset.uid;const u=U.find(x=>x.id===id);if(!u)return;const val=!u.is_admin,who=(u.student_id||'')+' '+(u.name||'')+'（'+(u.email||'')+'）';
+    if(!confirm(val?'確定把 '+who+' 設為管理者？\n管理者可以上傳、刪除考卷，修改題目，並管理所有使用者。':'確定移除 '+who+' 的管理者權限？'))return;
+    b.disabled=true;const {error}=await SB.rpc('admin_set_admin',{uid:id,val});
+    if(error){b.disabled=false;toast(/admin_set_admin|function/.test(error.message)&&/not|找不到函式|exist|schema cache/i.test(error.message)?'尚未啟用：請在 Supabase 執行 update_v9_管理者授權.sql':'操作失敗：'+error.message,7000);return;}
+    await loadUsers();toast(val?'已設為管理者，對方重新整理網頁後生效':'已移除管理者權限');render();});
   m.querySelectorAll('[data-uedit]').forEach(b=>b.onclick=()=>{const id=b.closest('tr').dataset.uid;m.querySelector('[data-uid2="'+id+'"]').classList.toggle('hidden');});
   m.querySelectorAll('[data-usave]').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr'),id=tr.dataset.uid2,sid=tr.querySelector('[data-f=sid]').value.trim(),nm=tr.querySelector('[data-f=nm]').value.trim(),err=tr.querySelector('.err');
     if(!/^[0-9]{6}$/.test(sid)){err.textContent='學號必須是 6 位數字';return;}if(!nm){err.textContent='姓名不能空白';return;}
