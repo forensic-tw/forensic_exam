@@ -22,7 +22,7 @@ aside h2{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.06e
 @media (prefers-color-scheme:dark){.nav-a.on{color:#111}}
 .nav-a .c{font-size:.75rem;color:var(--muted);flex:0 0 auto}
 .nav-a.on .c{color:inherit;opacity:.85}
-.nav-a.dim{opacity:.5}.smark{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#fde8d8;color:#a14a12;font-size:.72rem;line-height:1.5;vertical-align:1px}.nav-a.subc{padding-left:24px;font-size:.86rem}.nav-a.subc span:first-child::before{content:'└ ';color:var(--mut,#999)}
+.nav-a.dim{opacity:.5}.qfigs{margin:8px 0;display:flex;flex-wrap:wrap;gap:8px}.qfigs img{border:1px solid var(--line);border-radius:6px;background:#fff}.smark{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#fde8d8;color:#a14a12;font-size:.72rem;line-height:1.5;vertical-align:1px}.nav-a.subc{padding-left:24px;font-size:.86rem}.nav-a.subc span:first-child::before{content:'└ ';color:var(--mut,#999)}
 aside details{margin:0}
 aside .sidetop{display:flex;flex-direction:column;gap:2px}
 aside .sidetg{display:flex;gap:10px;justify-content:flex-end;padding:2px 8px 0;font-size:.78rem}
@@ -564,7 +564,7 @@ async function saveSubjOv(fid,name){
 async function deleteFile(f){
   const twin=dupOf(f);
   if(twin){const r=await SB.from('questions').update({fid:twin.id}).eq('fid',f.id);if(r.error){toast('刪除失敗：'+r.error.message);return false;}for(const q of (S.qAll||S.questions))if(q.fid===f.id)q.fid=twin.id;}
-  if(f.storage_path)await SB.storage.from('exams').remove(f.meta&&f.meta.ocr?[f.storage_path,'ocr/'+f.id+'.json']:[f.storage_path]);
+  if(f.storage_path)await SB.storage.from('exams').remove([f.storage_path].concat(f.meta&&f.meta.ocr?['ocr/'+f.id+'.json']:[],(f.meta&&f.meta.figs||[]).map(x=>x.path)));
   const {error}=await SB.from('files').delete().eq('id',f.id);
   if(error){toast('刪除失敗：'+error.message);return false;}
   S.files=S.files.filter(x=>x.id!==f.id);S.questions=S.questions.filter(q=>q.fid!==f.id);if(S.qAll)S.qAll=S.qAll.filter(q=>q.fid!==f.id);relinkFiles();return true;
@@ -573,6 +573,7 @@ async function uploadRec(rec){
   const path=rec.id+'.'+(rec.ext||'bin');
   const up=await SB.storage.from('exams').upload(path,rec.blob,{upsert:true,contentType:({pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg'})[rec.ext]||'application/octet-stream'});
   if(up.error)throw new Error('上傳檔案失敗：'+up.error.message);
+  if(rec.figs&&rec.figs.length&&rec.meta){rec.meta.figs=await uploadFigs(rec.id,rec.figs);}delete rec.figs;
   const row={id:rec.id,name:rec.name,size:rec.size,ext:rec.ext,storage_path:path,meta:rec.meta||{},head:rec.head||'',err:rec.err,n_questions:rec.qids.length};
   let r=await SB.from('files').upsert(row);if(r.error)throw new Error('寫入考卷資料失敗：'+r.error.message);
   const qs=S.questions.filter(q=>q.fid===rec.id).map(q=>({qid:q.qid,fid:q.fid,year:q.year,no:q.no,type:q.type,section:q.section,text:q.text}));
@@ -641,7 +642,7 @@ function delHTML(){
 async function reparseFile(f){
   if(!f.storage_path||!f.meta||f.meta.isAnswer||!['pdf','docx','txt'].includes(f.ext))return 0;
   const blob=await getBlob(f),buf=await blob.arrayBuffer();
-  let lines=f.ext==='pdf'?await pdfLines(buf):f.ext==='docx'?(await mammoth.extractRawText({arrayBuffer:buf})).value.split(/\n+/):new TextDecoder('utf-8').decode(buf).split(/\r?\n/);
+  let lines=f.ext==='pdf'?await pdfLines(buf,{figs:true}):f.ext==='docx'?(await mammoth.extractRawText({arrayBuffer:buf})).value.split(/\n+/):new TextDecoder('utf-8').decode(buf).split(/\r?\n/);
   const pm=puaMap(lines.join('\n'));lines=lines.map(l=>l===GAP?l:clean(fixMarkers(l,pm)).trim()).filter(Boolean);
   const m=f.meta,key=m.subjectKey||normSubject(m.subject);
   const ny=yearFromName(f.name)||yearFromText(lines.filter(l=>l!==GAP).slice(0,25).join('\n'));
@@ -651,6 +652,8 @@ async function reparseFile(f){
   const old=(S.qAll||S.questions).filter(q=>q.fid===f.id),oldBy=new Map();for(const q of old){const k=[q.section||'',q.no,q.type].join('|');if(!oldBy.has(k))oldBy.set(k,q.qid);}
   let sq=splitQuestions(lines);
   if(f.ext==='pdf')sq=bestMC(sq,pm,em);
+  if(f.ext==='pdf'){const fg=LAST_FIGS.length?assignFigs(sq,LAST_FIGS,pm):[];const had=(m.figs||[]).length;
+    if(fg.length||had){m.figs=fg.length?await uploadFigs(f.id,fg):[];await SB.from('files').update({meta:m}).eq('id',f.id);}}
   const qs=sq.map(q=>{const prev=oldBy.get([q.section||'',q.no,q.type].join('|'));return {qid:prev||hash([key,m.year,m.exam,m.grade,q.section,q.no,q.text.slice(0,60)].join('|')),fid:f.id,year:m.year,no:q.no,type:q.type,section:q.section,text:q.text};});
   if(!qs.length){
     // 之前由 OCR 產生的題目：OCR 已移除，讀不到文字就清掉這些題目
@@ -733,7 +736,7 @@ async function pdfLines(buf,opt){
   opt=opt||{};const FIX=new Map();
   const base=await pdfAssets();
   const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;
-  const lines=[];LAST_LAYOUT=[];LAST_IMGTXT=0;
+  const lines=[];LAST_LAYOUT=[];LAST_IMGTXT=0;LAST_FIGS=[];
   for(let p=1;p<=pdf.numPages;p++){
     const page=await pdf.getPage(p);const tc=await page.getTextContent();
     let streams=null;
@@ -743,7 +746,7 @@ async function pdfLines(buf,opt){
           if(!streams.has(font))streams.set(font,{buf:[],pos:0});const q=streams.get(font).buf;for(const g of gl){if(g&&typeof g==='object'&&g.unicode&&g.unicode.trim())q.push(g.unicode);}}}
     }catch(e){streams=null;}}
     /* 有些考卷把部分文字（選項、①②、算式）畫成圖片，文字層讀不到：一頁 8 張以上小圖就記下來，提醒人工校對 */
-    try{const ol=await page.getOperatorList(),O=pdfjsLib.OPS;let n=0;for(const f of ol.fnArray)if(f===O.paintImageMaskXObject||f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintSolidColorImageMask)n++;if(n>=8)LAST_IMGTXT+=n;}catch(e){}
+    let OL=null;try{OL=await page.getOperatorList();const O=pdfjsLib.OPS;let n=0;for(const f of OL.fnArray)if(f===O.paintImageMaskXObject||f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintSolidColorImageMask)n++;if(n>=8)LAST_IMGTXT+=n;}catch(e){}
     const items=fixGarbled(tc.items,FIX,streams);
     const rows=[];
     for(const it of items){
@@ -754,6 +757,7 @@ async function pdfLines(buf,opt){
       row.items.push({x,w:it.width,s:it.str,fs,ocr:!!it.ocr});
     }
     rows.sort((a,b)=>b.y-a.y);
+    if(opt.figs&&OL){try{const fg=await pageFigs(page,OL,tc.items,rows,p);LAST_FIGS.push(...fg);}catch(e){console.warn('figs',e);}}
     const gs=rows.slice(1).map((r,i)=>rows[i].y-r.y).filter(g=>g>0).sort((a,b)=>a-b),med=gs.length?gs[Math.floor(gs.length/2)]:0;
     let prevY=null;
     for(const r of rows){
@@ -780,7 +784,96 @@ async function pdfLines(buf,opt){
 }
 /* ===== 版面切題：題號與選項標記都是圖形（不是文字）的舊考卷（如 92 年） =====
    依縮排判斷：題幹從固定的 x 位置開始，選項縮排得較深，同一列多個選項之間有大段空白。 */
-let LAST_LAYOUT=null,LAST_IMGTXT=0;
+let LAST_LAYOUT=null,LAST_IMGTXT=0,LAST_FIGS=[];
+/* ===== 附圖：自動裁切考卷中的圖片、圖表與框線表格，貼到對應的題目 =====
+   依 PDF 繪圖指令找出圖片與線條的範圍，合併成區塊；太小的（一行字大小）略過。
+   以區塊上方最近的幾行文字判斷屬於哪一題。 */
+async function pageFigs(page,OL,items,rows,pno){
+  const O=pdfjsLib.OPS,[vx0,vy0,vx1,vy1]=page.view,PW=vx1-vx0,PH=vy1-vy0;
+  const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  const ap=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+  const bb=(m,x0,y0,x1,y1)=>{const ps=[ap(m,x0,y0),ap(m,x1,y0),ap(m,x0,y1),ap(m,x1,y1)];return {x0:Math.min(...ps.map(p=>p[0])),y0:Math.min(...ps.map(p=>p[1])),x1:Math.max(...ps.map(p=>p[0])),y1:Math.max(...ps.map(p=>p[1]))};};
+  let ctm=[1,0,0,1,0,0];const st=[];const boxes=[];
+  for(let i=0;i<OL.fnArray.length;i++){const f=OL.fnArray[i],a=OL.argsArray[i];
+    if(f===O.save)st.push(ctm);else if(f===O.restore)ctm=st.pop()||[1,0,0,1,0,0];
+    else if(f===O.transform)ctm=mul(ctm,a);
+    else if(f===O.paintFormXObjectBegin){st.push(ctm);if(a&&a[0])ctm=mul(ctm,a[0]);}
+    else if(f===O.paintFormXObjectEnd)ctm=st.pop()||[1,0,0,1,0,0];
+    else if(f===O.constructPath){const mm=a[2];if(mm&&isFinite(mm[0])&&isFinite(mm[2])){const b=bb(ctm,mm[0],mm[2],mm[1],mm[3]);b.k='p';boxes.push(b);}}
+    else if(f===O.paintImageXObject||f===O.paintImageMaskXObject||f===O.paintInlineImageXObject||f===O.paintSolidColorImageMask){const b=bb(ctm,0,0,1,1);b.k='i';boxes.push(b);}}
+  let bs=boxes.filter(b=>(b.x1-b.x0)*(b.y1-b.y0)<PW*PH*0.5&&b.x1>vx0&&b.x0<vx1&&b.y1>vy0&&b.y0<vy1);
+  // 合併相鄰的區塊
+  const P=5,hit=(a,b)=>a.x0-P<b.x1&&b.x0-P<a.x1&&a.y0-P<b.y1&&b.y0-P<a.y1;
+  let ch=true;while(ch){ch=false;const out=[];for(const b of bs){const o=out.find(x=>hit(x,b));if(o){o.x0=Math.min(o.x0,b.x0);o.y0=Math.min(o.y0,b.y0);o.x1=Math.max(o.x1,b.x1);o.y1=Math.max(o.y1,b.y1);o.n=(o.n||1)+(b.n||1);o.img=o.img||b.img||b.k==='i';o.mh=Math.max(o.mh||0,b.mh||(b.y1-b.y0));ch=true;}else out.push({...b,n:b.n||1,img:b.img||b.k==='i',mh:b.mh||(b.y1-b.y0)});}bs=out;}
+  // 文字方塊（PDF 座標）
+  const tb=items.filter(it=>it.str&&it.str.trim()).map(it=>{const x=it.transform[4],y=it.transform[5],fs=Math.hypot(it.transform[2],it.transform[3])||10;return {x0:x,x1:x+(it.width||fs),y0:y-fs*0.2,y1:y+fs*0.85,s:it.str};});
+  const regs=[];
+  // 單行的「文字圖片」（例如畫成圖的選項列）：上下相鄰的合併成一塊，標記為 txt，之後只貼到選項讀不完整的題目
+  let sm=bs.filter(r=>r.img&&r.mh<22&&(r.y1-r.y0)<28&&(r.x1-r.x0)>=8).map(r=>({...r}));
+  for(const r of sm){for(const t of tb){const cy=(t.y0+t.y1)/2;if(cy>r.y0&&cy<r.y1){r.x0=Math.min(r.x0,t.x0);r.x1=Math.max(r.x1,t.x1);}}}
+  const U=(o,b)=>{o.x0=Math.min(o.x0,b.x0);o.y0=Math.min(o.y0,b.y0);o.x1=Math.max(o.x1,b.x1);o.y1=Math.max(o.y1,b.y1);};
+  const mergeBy=(arr,ok)=>{let c=true;while(c){c=false;const o2=[];for(const b of arr){const o=o2.find(x=>ok(x,b));if(o){U(o,b);c=true;}else o2.push(b);}arr=o2;}return arr;};
+  // 同一行的合併
+  sm=mergeBy(sm,(x,b)=>Math.min(x.y1,b.y1)-Math.max(x.y0,b.y0)>Math.min(x.y1-x.y0,b.y1-b.y0)*0.4);
+  // 上下相鄰的行合併（中間沒有一般文字行）
+  const textBetween=(x,b)=>{const lo=Math.min(x.y1,b.y1),hi=Math.max(x.y0,b.y0);return tb.some(t=>{const cy=(t.y0+t.y1)/2;return cy>lo&&cy<hi&&!sm.some(r=>cy>r.y0&&cy<r.y1);});};
+  sm=mergeBy(sm,(x,b)=>x.x0<b.x1&&b.x0<x.x1&&(Math.max(x.y0,b.y0)-Math.min(x.y1,b.y1))<14&&!textBetween(x,b));
+  for(const r of sm){if(r.x1-r.x0<30)continue;r.txt=true;regs.push(r);}
+  for(const r of bs){const w=r.x1-r.x0,h=r.y1-r.y0;if(w<40||h<28)continue;
+    const inside=tb.filter(t=>t.x0<r.x1&&t.x1>r.x0&&t.y0<r.y1&&t.y1>r.y0);
+    const itx=inside.map(t=>t.s).join('');
+    if(/代號|頁次|座號/.test(itx)&&h<60)continue;
+    // 只有框線、裡面是一般段落文字（例如題目外框）就不裁
+    if(!r.img&&inside.length&&itx.replace(/\s/g,'').length>w*h/150&&r.n<4)continue;
+    // 由一行行「文字圖片」組成的區塊：左右延伸到同一行的文字，避免只裁到半行
+    if(r.img&&r.mh<22){for(const t of tb){const cy=(t.y0+t.y1)/2;if(cy>r.y0&&cy<r.y1){r.x0=Math.min(r.x0,t.x0);r.x1=Math.max(r.x1,t.x1);}}}
+    // 把貼在圖旁邊的短標籤（如 A、B、(A)）一起框進來
+    const LBL=/^[(（]?[A-Za-zＡ-Ｚ0-9一二三四五甲乙丙丁]{1,2}[)）]?$/,rowLen=t=>tb.filter(u=>Math.abs(u.y0-t.y0)<2).reduce((n,u)=>n+u.s.trim().length,0);
+    const near=tb.filter(t=>LBL.test(t.s.trim())&&rowLen(t)<=5&&t.x0<r.x1+14&&t.x1>r.x0-14&&t.y0<r.y1+14&&t.y1>r.y0-14);
+    for(const t of near){r.x0=Math.min(r.x0,t.x0);r.x1=Math.max(r.x1,t.x1);r.y0=Math.min(r.y0,t.y0);r.y1=Math.max(r.y1,t.y1);}
+    regs.push(r);}
+  // 文字圖片若貼在大圖旁（例如圖片上方的 (A)(B) 標籤），交給大圖就好
+  for(let k=regs.length-1;k>=0;k--){const r=regs[k];if(r.txt&&regs.some(b=>!b.txt&&b.x0<r.x1+12&&r.x0<b.x1+12&&b.y0<r.y1+12&&r.y0<b.y1+12))regs.splice(k,1);}
+  if(!regs.length)return [];
+  const sc=2,vp=page.getViewport({scale:sc});
+  const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+  const cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+  await page.render({canvasContext:cx,viewport:vp}).promise;
+  const out=[];
+  for(const r of regs){
+    const [a,b,c,d]=vp.convertToViewportRectangle([r.x0-4,r.y0-3,r.x1+4,r.y1+2]);
+    const X=Math.max(0,Math.floor(Math.min(a,c))),Y=Math.max(0,Math.floor(Math.min(b,d))),W=Math.min(cv.width-X,Math.ceil(Math.abs(c-a))),H=Math.min(cv.height-Y,Math.ceil(Math.abs(d-b)));
+    if(W<20||H<20)continue;
+    const data=cx.getImageData(X,Y,W,H).data;let ink=0;for(let k=0;k<data.length;k+=16)if(data[k]<200||data[k+1]<200||data[k+2]<200)ink++;
+    if(ink/(data.length/16)<(r.txt?0.003:0.01))continue;
+    const c2=document.createElement('canvas');c2.width=W;c2.height=H;c2.getContext('2d').drawImage(cv,X,Y,W,H,0,0,W,H);
+    const blob=await new Promise(res=>c2.toBlob(res,'image/png'));if(!blob)continue;
+    // 區塊上方最近的幾行文字（用來判斷屬於哪一題）；區塊內的文字也記下來
+    const above=rows.filter(rw=>rw.y>r.y1-2).sort((x,y)=>x.y-y.y).slice(0,8).map(rw=>rw.items.map(it=>it.s).join(''));
+    const inner=rows.filter(rw=>rw.y<=r.y1&&rw.y>=r.y0).map(rw=>rw.items.map(it=>it.s).join(''));
+    out.push({p:pno,y:r.y1,blob,w:W,h:H,above,inner,txt:!!r.txt});}
+  return out;
+}
+/* 附圖對應題號：用區塊上方（或區塊內）的文字片段，在題目文字中找出所在的題目 */
+function assignFigs(qs,figs,pm){
+  const nz=t=>clean(fixMarkers(String(t),pm)).replace(/[(（][A-DＡ-Ｄ][)）]|____/g,'').replace(/[\s\uE000-\uF8FF]/g,'');
+  const qn=qs.map(q=>nz(q.text));const res=[];
+  for(const f of figs.slice().sort((a,b)=>a.p-b.p||b.y-a.y)){let qi=-1;
+    for(const t of f.inner.concat(f.above)){const z=nz(t).replace(/^\d{1,3}/,'').replace(/^[一二三四五六七八九十]+、/,'');if(z.length<4)continue;
+      const keys=[z,z.slice(0,16),z.slice(-16),z.slice(0,10),z.slice(-10)];for(const k of keys){if(k.length<4)continue;const hits=qn.map((x,i)=>x.includes(k)?i:-1).filter(i=>i>=0);if(hits.length){qi=hits[hits.length-1];break;}}
+      if(qi>=0)break;}
+    if(qi<0)continue;const q=qs[qi];
+    if(f.txt&&!(q.type==='測驗'&&splitOpts(q.text).opts.length<4))continue;   // 文字圖片只補給選項讀不完整的題目
+    res.push({no:q.no,type:q.type,section:q.section||'',blob:f.blob,w:f.w,h:f.h,txt:f.txt||undefined});}
+  return res;
+}
+/* 顯示附圖：從雲端下載後快取成網址 */
+const FIGURL=new Map();
+function figsOf(q){const f=fileOf(q.fid);const fs=f&&f.meta&&f.meta.figs;if(!fs)return [];return fs.filter(x=>x.no===q.no&&x.type===q.type&&(x.section||'')===(q.section||'')&&!(x.txt&&q.orig!=null));}   // 已校對文字的題目不再顯示文字圖片
+function figHTML(q){const fs=figsOf(q);if(!fs.length)return '';return '<div class="qfigs">'+fs.map(x=>'<img data-fig="'+esc(x.path)+'" alt="附圖" width="'+Math.round(x.w*0.65)+'" style="max-width:100%;height:auto">').join('')+'</div>';}
+async function figUrl(path){if(FIGURL.has(path))return FIGURL.get(path);const pr=(async()=>{const {data,error}=await SB.storage.from('exams').download(path);if(error||!data)return '';return URL.createObjectURL(data);})();FIGURL.set(path,pr);return pr;}
+function fillFigs(root){(root||document).querySelectorAll('img[data-fig]:not([src])').forEach(async im=>{const u=await figUrl(im.dataset.fig);if(u)im.src=u;else im.replaceWith(Object.assign(document.createElement('span'),{className:'note',textContent:'（附圖載入失敗）'}));});}
+async function uploadFigs(id,figs){const meta=[];let i=0;for(const f of figs){const path='figs/'+id+'/'+(i++)+'.png';const up=await SB.storage.from('exams').upload(path,f.blob,{upsert:true,contentType:'image/png'});if(up.error)continue;FIGURL.delete(path);meta.push({path,no:f.no,type:f.type,section:f.section,w:f.w,h:f.h,txt:f.txt||undefined});}return meta;}
 /* 一般切題與版面切題，取測驗題切得比較完整的一種（有 4–5 個選項的題數較多者） */
 /* 選項標記是圖形（抽不出 (A)(B)）但題號是文字的考卷：依版面找出每題的選項列，用空白切開各選項 */
 function fillOptsFromLayout(qs,pm){
@@ -907,7 +1000,7 @@ function expectedMC(lines){let n=0;for(const l of lines){const m=joinDigits(l).m
 let MC_CNT=null;
 function mcCheck(f){const m=f.meta||{};if(m.isAnswer)return '';
   const src0=S.qAll||S.questions;const short=m.imgText?src0.filter(q=>q.fid===f.id&&q.type==='測驗'&&!isDel(q.qid)&&q.orig==null&&qparts(q).opts.length<4).map(q=>q.no):[];
-  const edited=src0.some(q=>q.fid===f.id&&q.orig!=null);const iw=m.imgText&&(short.length||!edited)?'<div><span class="tag warn" title="這份考卷有部分文字是圖片（例如選項、①②、算式），系統讀不到。'+(short.length?'選項不完整的題目：第 '+short.join('、')+' 題。':'')+'請用「修改文字」校對，或匯入校對檔">部分文字是圖片'+(short.length?'（'+short.length+' 題待校對）':'')+'</span></div>':'';
+  const edited=src0.some(q=>q.fid===f.id&&q.orig!=null);const hasMC=src0.some(q=>q.fid===f.id&&q.type==='測驗');const iw=m.imgText&&(short.length||(!hasMC&&!edited))?'<div><span class="tag warn" title="這份考卷有部分文字是圖片（例如選項、①②、算式），系統讀不到。'+(short.length?'選項不完整的題目：第 '+short.join('、')+' 題。':'')+'請用「修改文字」校對，或匯入校對檔">部分文字是圖片'+(short.length?'（'+short.length+' 題待校對）':'')+'</span></div>':'';
   return iw+mcCheck0(f);}
 function mcCheck0(f){const m=f.meta||{};if(!m.expectMC||m.isAnswer)return '';const src=S.qAll||S.questions;if(!MC_CNT||MC_CNT.src!==src||MC_CNT.n!==src.length){const m=new Map();for(const q of src)if(q.type==='測驗')m.set(q.fid,(m.get(q.fid)||0)+1);MC_CNT={src,n:src.length,m};}const got=MC_CNT.m.get(f.id)||0;return got===m.expectMC?'':'<div><span class="tag warn" title="考卷寫明測驗題 '+m.expectMC+' 題，實際切出 '+got+' 題，請檢查">應有 '+m.expectMC+' 題</span></div>';}
 function isRepeatHead(l){const t=l.replace(/\s/g,'');
@@ -1003,6 +1096,7 @@ function addFileRecord(name,blob,lines,err){
     else{
       let qs=splitQuestions(lines);rec.meta.expectMC=expectedMC(plain);
       if(/\.pdf$/i.test(name))qs=bestMC(qs,pm,rec.meta.expectMC);
+      rec._qs=qs;rec._pm=pm;
       if(!qs.length)rec.err=rec.err||'找不到題號（一、二、…或 1、2、…），未切分題目';
       else if(rec.dup===qs.length)rec.err='題目與已匯入的考卷完全相同，未重複加入';
       for(const q of qs){
@@ -1022,7 +1116,7 @@ async function extract(name,data){
   const blob=new Blob([data],{type:ext==='pdf'?'application/pdf':'application/octet-stream'});
   try{
     if(['jpg','jpeg','png'].includes(ext))return addImageRecord(name,new Blob([data],{type:ext==='png'?'image/png':'image/jpeg'}),ext);
-    if(ext==='pdf'){const lines=await pdfLines(data.slice(0));return addFileRecord(name,blob,lines);}
+    if(ext==='pdf'){const lines=await pdfLines(data.slice(0),{figs:true});const figs=LAST_FIGS;const rec=addFileRecord(name,blob,lines);if(rec&&figs.length&&rec._qs){rec.figs=assignFigs(rec._qs,figs,rec._pm);}if(rec){delete rec._qs;delete rec._pm;}return rec;}
     if(ext==='docx'){const r=await mammoth.extractRawText({arrayBuffer:data.slice(0)});return addFileRecord(name,blob,r.value.split(/\n+/));}
     if(ext==='txt'){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(data);}catch(e){t=new TextDecoder('big5').decode(data);}return addFileRecord(name,blob,t.split(/\r?\n/));}
     return addFileRecord(name,blob,null,'不支援的格式（.'+ext+'），已保留檔案但未解析');
@@ -1194,7 +1288,7 @@ if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
 function render(){recompute();renderSide();const m=$('#main');
   if(!S.files.length&&S.route.v!=='home')S.route={v:'home'};
   if(['files','review','users','reports'].includes(S.route.v)&&!ME.is_admin)S.route={v:'home'};
-  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine,hist:vHist,review:vReview,users:vUsers,reports:vReports,news:vNews})[S.route.v](m);}
+  ({home:vHome,subj:vSubj,set:vSet,files:vFiles,stats:vStats,mine:vMine,hist:vHist,review:vReview,users:vUsers,reports:vReports,news:vNews})[S.route.v](m);setTimeout(()=>fillFigs(m),0);}
 
 function vHome(m){
   const g=subjGroups(),cc=catCount(),qn=S.questions.length;
@@ -1320,12 +1414,12 @@ function exportDialog(list,title,fmt){
     if(!e.target.closest('[data-xgo]'))return;
     const opt={q:get('q'),a:get('a'),m:get('m')};S.expOpt={q:opt.q,a:d.querySelector('[data-xo="a"]').checked,m:d.querySelector('[data-xo="m"]').checked};
     const t=title+(opt.q?(opt.a||opt.m?'（題目與答案）':'（題目）'):'（答案）');close();
-    try{fmt==='docx'?await exportDocx(list,t,opt):exportPdf(list,t,opt);}catch(x){toast('匯出失敗：'+(x.message||x));}
+    try{fmt==='docx'?await exportDocx(list,t,opt):await exportPdf(list,t,opt);}catch(x){toast('匯出失敗：'+(x.message||x));}
   };
 }
 function expItems(list,opt){
   return list.map((q,i)=>{const {stem,opts}=qparts(q);const ess=expEss(q);const a=opt.a&&!ess?ansOf(q):null;const ma=opt.m?S.ma[q.qid]:null;
-    return {no:i+1,ess,head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),stem,opts,ans:a,
+    return {no:i+1,ess,figs:opt.q?figsOf(q):[],head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),stem,opts,ans:a,
       ma:ma?{title:(q.type==='申論'?'參考答案':'詳解')+'（'+((COV[ma.coverage]||COV.full)[0])+'）',text:clean((q.type==='申論'?ma.answer:(ma.explain||ma.answer))||''),src:(ma.sources||[]).map(x=>(x.doc||'')+(x.loc?'（'+x.loc+'）':'')).join('；')}:null};})
    // 只匯出答案時：申論題沒有參考答案就略過；題號維持與題目檔相同
    .filter(it=>opt.q||(!it.ess&&opt.a)||it.ma);
@@ -1335,36 +1429,41 @@ async function exportDocx(list,title,opt){
   const X=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const run=(t,o)=>{o=o||{};return '<w:r><w:rPr>'+(o.b?'<w:b/>':'')+(o.color?'<w:color w:val="'+o.color+'"/>':'')+(o.sz?'<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>':'')+'</w:rPr><w:t xml:space="preserve">'+X(t)+'</w:t></w:r>';};
   const para=(t,o)=>{o=o||{};const lines=String(t).split('\n');return '<w:p><w:pPr>'+(o.style?'<w:pStyle w:val="'+o.style+'"/>':'')+(o.keep?'<w:keepNext/>':'')+(o.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.shade+'"/>':'')+'<w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after==null?60:o.after)+'"/>'+(o.ind?'<w:ind w:left="'+o.ind+'" w:hanging="'+(o.hang||0)+'"/>':'')+'</w:pPr>'+lines.map((l,i)=>(i?'<w:r><w:br/></w:r>':'')+run(l,o)).join('')+'</w:p>';};
-  const items=expItems(list,opt);
+  const items=expItems(list,opt);const media=[];
+  const pic=async f=>{const {data,error}=await SB.storage.from('exams').download(f.path);if(error||!data)return '';const n=media.length+1;media.push({n,data});
+    let cx=Math.round(f.w/2*9525),cy=Math.round(f.h/2*9525);const mx=5760720;if(cx>mx){cy=Math.round(cy*mx/cx);cx=mx;}
+    return '<w:p><w:pPr><w:spacing w:before="40" w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="附圖'+n+'"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="'+n+'" name="fig'+n+'.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg'+n+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';};
+  for(const it of items){it.figX='';for(const f of it.figs)it.figX+=await pic(f);}
   let body=para(title,{style:'Title',after:120})+para('共 '+items.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW'),{color:'666666',sz:20,after:240});
   items.forEach(it=>{
     if(!opt.q){body+=para(it.no+'. '+it.head+(!it.ess&&opt.a?'　答案：'+(it.ans||'未公布'):''),{b:!it.ma,keep:!!it.ma,before:it.ma?160:0,after:40});}
     else{
     body+=para(it.no+'. '+it.head+(it.cats?'　〔'+it.cats+'〕':''),{style:'Heading2',keep:true,before:240});
-    body+=para(it.stem,{after:80,keep:!it.ess&&!!it.opts.length});
+    body+=para(it.stem,{after:80,keep:!it.ess&&!!it.opts.length});body+=it.figX||'';
     it.opts.forEach((o,k)=>{body+=para('('+o.k+') '+o.t,{ind:480,hang:480,after:20,keep:k<it.opts.length-1});});
     if(opt.a&&!it.ess)body+=para('答案：'+(it.ans||'無標準答案資料'),{b:true,color:'1F7A4A',before:60});}
     if(it.ma){body+=para(it.ma.title,{b:true,color:'1F7A4A',before:80,after:20,shade:'E3F3EA',keep:true});body+=para(it.ma.text,{shade:'E3F3EA',after:20});if(it.ma.src)body+=para('出處：'+it.ma.src,{color:'666666',sz:18,shade:'E3F3EA'});}
   });
-  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1304" w:bottom="1440" w:left="1304" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1304" w:bottom="1440" w:left="1304" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
   const font='<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="標楷體" w:cs="Times New Roman"/>';
   const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>'+font+'<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="320" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="CCCCCC"/></w:pBdr><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="2F5D8A"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style></w:styles>';
   const z=new JSZip();
-  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',{createFolders:false});
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',{createFolders:false});
   z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',{createFolders:false});
-  z.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',{createFolders:false});
+  z.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+media.map(m=>'<Relationship Id="rImg'+m.n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/fig'+m.n+'.png"/>').join('')+'</Relationships>',{createFolders:false});
+  for(const m of media)z.file('word/media/fig'+m.n+'.png',await m.data.arrayBuffer(),{createFolders:false});
   z.file('word/document.xml',doc,{createFolders:false});z.file('word/styles.xml',styles,{createFolders:false});
   const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   saveBlob(fnSafe(title)+'.docx',blob);toast('已產生 Word 檔');
 }
-function exportPdf(list,title,opt){
-  const E=esc;
-  let h='<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4;margin:18mm 16mm}body{font-family:"DFKai-SB","BiauKai","標楷體","Kaiti TC","Noto Serif TC",serif;font-size:12pt;line-height:1.6;color:#000}h1{font-size:18pt;text-align:center;margin:0 0 4px}.sub{text-align:center;color:#555;font-size:10pt;margin-bottom:14px}.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px}.hd{font-weight:700;color:#2f5d8a;border-bottom:1px solid #ccc;font-size:11pt;margin-bottom:4px;break-after:avoid}.st{white-space:pre-wrap}.op{padding-left:2.2em;text-indent:-2.2em;margin:1px 0}.an{color:#1f7a4a;font-weight:700;margin-top:4px}.ma{background:#e3f3ea;border-left:3px solid #1f7a4a;padding:6px 10px;margin-top:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ma b{color:#1f7a4a}.ma .tx{white-space:pre-wrap}.ma .src{color:#555;font-size:9pt;margin-top:4px}.ar{margin:2px 0}.ar b{color:#1f7a4a}</style></head><body><h1>'+E(title)+'</h1>';
-  const items=expItems(list,opt);h+='<div class="sub">共 '+items.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW')+'</div>';
+async function exportPdf(list,title,opt){
+  const E=esc;const items0=expItems(list,opt);const FU=new Map();for(const it of items0)for(const f of it.figs)FU.set(f.path,await figUrl(f.path));
+  let h='<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4;margin:18mm 16mm}body{font-family:"DFKai-SB","BiauKai","標楷體","Kaiti TC","Noto Serif TC",serif;font-size:12pt;line-height:1.6;color:#000}h1{font-size:18pt;text-align:center;margin:0 0 4px}.sub{text-align:center;color:#555;font-size:10pt;margin-bottom:14px}.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px}.hd{font-weight:700;color:#2f5d8a;border-bottom:1px solid #ccc;font-size:11pt;margin-bottom:4px;break-after:avoid}.st{white-space:pre-wrap}.op{padding-left:2.2em;text-indent:-2.2em;margin:1px 0}.an{color:#1f7a4a;font-weight:700;margin-top:4px}.ma{background:#e3f3ea;border-left:3px solid #1f7a4a;padding:6px 10px;margin-top:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ma b{color:#1f7a4a}.ma .tx{white-space:pre-wrap}.ma .src{color:#555;font-size:9pt;margin-top:4px}.ar{margin:2px 0}.ar b{color:#1f7a4a}img.fg{display:block;max-width:100%;margin:4px 0}</style></head><body><h1>'+E(title)+'</h1>';
+  const items=items0;h+='<div class="sub">共 '+items.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW')+'</div>';
   items.forEach(it=>{
     if(!opt.q){h+='<div class="'+(it.ma?'q':'ar')+'"><div'+(it.ma?' class="hd"':'')+'>'+it.no+'. '+E(it.head)+(!it.ess&&opt.a?'　<b>答案：'+E(it.ans||'未公布')+'</b>':'')+'</div>';}
     else{
-    h+='<div class="q"><div class="hd">'+it.no+'. '+E(it.head)+(it.cats?'　〔'+E(it.cats)+'〕':'')+'</div><div class="st">'+E(it.stem)+'</div>'+it.opts.map(o=>'<div class="op">('+o.k+') '+E(o.t)+'</div>').join('');
+    h+='<div class="q"><div class="hd">'+it.no+'. '+E(it.head)+(it.cats?'　〔'+E(it.cats)+'〕':'')+'</div><div class="st">'+E(it.stem)+'</div>'+it.figs.map(f=>FU.get(f.path)?'<img class="fg" src="'+FU.get(f.path)+'" style="width:'+Math.min(f.w/2*0.75,480)+'pt">':'').join('')+it.opts.map(o=>'<div class="op">('+o.k+') '+E(o.t)+'</div>').join('');
     if(opt.a&&!it.ess)h+='<div class="an">答案：'+E(it.ans||'無標準答案資料')+'</div>';}
     if(it.ma)h+='<div class="ma"><b>'+E(it.ma.title)+'</b><div class="tx">'+E(it.ma.text)+'</div>'+(it.ma.src?'<div class="src">出處：'+E(it.ma.src)+'</div>':'')+'</div>';
     h+='</div>';
@@ -1406,7 +1505,7 @@ function listView(el,list,editOpen){
   let h='<div class="card"><ol class="qlist">';
   for(const q of shown){
     const {stem,opts}=qparts(q),ans=ansOf(q);
-    h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>';
+    h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>'+figHTML(q);
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
     h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+(ME.is_admin?'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button>':'')+'</div>'+(ME.is_admin?txtEdHTML(q):'')+maHTML(q,false)+(isEss(q)?'':statHTML(q))+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
@@ -1460,7 +1559,7 @@ function quizView(el,list){
   const c=Z.st[q.qid]||(Z.st[q.qid]={sel:null,done:false,text:''});
   const {stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
   let h='<div class="bar"><span>第 <b>'+(Z.pos+1)+'</b> / <b>'+tot+'</b> 題</span><span>已作答 <b>'+R.done+'</b></span><span>答對 <b>'+R.ok+'</b></span><span>答錯 <b>'+R.bad+'</b></span><span>正確率 <b>'+(n?Math.round(R.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><div class="prog"><i style="width:'+(tot?(Z.pos+1)/tot*100:0)+'%"></i></div></div>';
-  h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div><div class="stem">'+esc(stem)+'</div>';
+  h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div><div class="stem">'+esc(stem)+'</div>'+figHTML(q);
   if(isMC){
     h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
     if(c.done){
@@ -1489,7 +1588,7 @@ function quizView(el,list){
   h+='<button class="btn'+(isMC&&!c.done?'':' primary')+'" id="next">'+(Z.pos+1>=tot?'結束本輪':'下一題 →')+'</button></span></div>';
   if(ME.is_admin)h+='<div class="qfoot" style="margin-top:12px">'+(editable(q)?'<button class="lk" data-edit>調整類科</button>'+kwHTML(q):'')+'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button></div>'+txtEdHTML(q)+(editable(q)?edHTML(q,false):'');
   h+='</div>';
-  el.innerHTML=h;
+  el.innerHTML=h;fillFigs(el);
   const card=el.querySelector('.card[data-q]');
   card.onclick=async e=>{if(await edClick(e,card,q.qid))return;const o=e.target.closest('.opt:not(.locked)');if(o){c.sel=o.dataset.k;render();}};
   const sa=$('#saIn');if(sa)sa.oninput=()=>{c.text=sa.value;};
@@ -1591,7 +1690,7 @@ function vHist(m){
     const badge=x.kind==='mc'?'<span class="tag '+(x.ok?'ok':'bad')+'">'+(x.ok?'答對':'答錯')+'</span>':'<span class="tag type">申論</span>'+(x.p.anonymous?'<span class="tag">匿名</span>':'<span class="tag">具名</span>');
     const brief=x.kind==='mc'?'我選 '+esc(x.choice||'–')+(x.ok?'':'・正解 '+esc(ansOf(q)||'–')):esc(((x.p.body||x.p.file_name||'')+'').replace(/\s+/g,' ').slice(0,40))+((x.p.body||'').length>40?'…':'');
     h+='<details class="hrow"><summary><span class="htime">'+esc(tm)+'</span>'+badge+'<span class="hq">'+esc(qLabel(q))+'　'+esc(stem.replace(/\s+/g,' ').slice(0,50))+(stem.length>50?'…':'')+'</span><span class="hb note">'+brief+'</span></summary><div class="hd">';
-    h+='<div class="tags">'+tagsHTML(q,true)+'</div><div class="qs">'+esc(stem)+'</div>';
+    h+='<div class="tags">'+tagsHTML(q,true)+'</div><div class="qs">'+esc(stem)+'</div>'+figHTML(q);
     if(x.kind==='mc'){const ans=ansOf(q)||'';h+='<ul class="optl show">'+opts.map(o=>'<li class="'+(ans.includes(o.k)?'ans':'')+(o.k===x.choice&&!x.ok?' mywrong':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+(o.k===x.choice?' <span class="tag '+(x.ok?'ok':'bad')+'">我的選擇</span>':'')+'</li>').join('')+'</ul>'+maHTML(q,true);}
     else h+='<div class="sapanel">'+postHTML(x.p,'a')+'</div>';
     h+='<div class="actions"><button class="btn sm" data-hgo="'+q.qid+'">到刷題模式再做一次</button></div></div></details>';
