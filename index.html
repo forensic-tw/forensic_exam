@@ -22,7 +22,7 @@ aside h2{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.06e
 @media (prefers-color-scheme:dark){.nav-a.on{color:#111}}
 .nav-a .c{font-size:.75rem;color:var(--muted);flex:0 0 auto}
 .nav-a.on .c{color:inherit;opacity:.85}
-.nav-a.dim{opacity:.5}
+.nav-a.dim{opacity:.5}.nav-a.subc{padding-left:24px;font-size:.86rem}.nav-a.subc span:first-child::before{content:'└ ';color:var(--mut,#999)}
 aside details{margin:0}
 aside .sidetop{display:flex;flex-direction:column;gap:2px}
 aside .sidetg{display:flex;gap:10px;justify-content:flex-end;padding:2px 8px 0;font-size:.78rem}
@@ -233,7 +233,7 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 .dlg h3{margin:0;font-size:1.15rem}
 .dprev{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;white-space:pre-wrap;max-height:140px;overflow:auto;font-size:.92rem}
 .dq{font-weight:600}
-.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xck{display:block;margin:6px 0;font-size:15px;cursor:pointer}.xck input{margin-right:6px;transform:scale(1.15)}.xhint{min-height:1.4em;margin-top:6px}.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dbtns .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px}
 .dbtns .sub{font-size:.78rem;font-weight:400;opacity:.85}
 .hist .hday{font-weight:700;color:var(--muted);font-size:.85rem;margin:14px 0 4px}
@@ -331,8 +331,8 @@ const STRICT=new Set(['工具']); /* 必須在題幹出現直接關鍵字才歸�
 const CAT_NAMES=CATS.map(c=>c[0]);
 /* 一般科目：依科目直接歸類 */
 const GEN_CATS=['英文','憲法','國文','犯罪偵查','法學知識'];
-/* 警察情境與警察法規（99年）的類科：依關鍵字判斷，比不到關鍵字的歸「綜合類」 */
-const POL_SUBJ=new Set(['警察情境','警察法規（99年）']);
+/* 警察情境與警察法規（舊制）的類科：依關鍵字判斷，比不到關鍵字的歸「綜合類」 */
+const POL_SUBJ=new Set(['警察情境','警察法規（舊制）']);
 const POL_KW={
   '綜合類':['勤務指揮中心','勤指中心','指揮中心','勤務指管','指管','狀況處置','110','報案電話','提審','提審法','解交','受理提審','逮捕拘禁','告知本人及其指定之親友'],
   '行政類':['值班','巡邏','守望','備勤','遺失物','拾得物','拾得','外出','住居安全','住宅安全','居家安全','E化','e化','e化平台','E化平台','M-Police','M-police','電子閘門','勤區查察','家戶訪查','戶口查察','治安顧慮人口','臨檢','盤查','攔停','查證身分','警察職權行使法','違警','社會秩序維護法','社維法','警察勤務條例','勤務分配','警察法','行政執行','即時強制','管束','行政罰','違反社會秩序','怠金','代履行','直接強制','間接強制','警械','警械使用條例'],
@@ -348,21 +348,42 @@ function polCat(q){
   const cats=sc.filter(x=>x.n===mx||x.n>=mx*0.8&&x.n>=3).map(x=>x.c);
   return {cats,hits:cats.map(c=>({cat:c,s:POL_KW[c].filter(k=>t.includes(k.replace(/\s/g,''))).slice(0,3),w:[]}))};
 }
-const ALL_CATS=CAT_NAMES.concat(GEN_CATS,POL_CATS);
+/* 犯罪偵查的細分類：保留「犯罪偵查」類科，再依關鍵字分到下列分類（可複選）；
+   與鑑識相關的題目（命中鑑識類科的直接關鍵字）同時列入對應的鑑識類科 */
+const CI_KW={
+  '犯偵・刑事鑑識':['鑑識','鑑定','刑事鑑識手冊','跡證','微物','採證','證物','物證','勘察','勘查','現場重建','現場處理','現場封鎖','指紋','DNA','去氧核醣核酸','血跡','彈道','槍彈','彈殼','法醫','相驗','驗屍','測謊','多項儀器測試','毒物','毒品鑑驗','尿液','筆跡','文書鑑定','影像','監視器','錄影','數位鑑識','數位證據','電磁紀錄','鞋印','工具痕跡','輪胎痕','纖維','玻璃','油漆','爆裂物','縱火','火災','監管鏈','證物鏈','CSI','腳印','腳紋','鞋印','足跡','測繪','刑案現場','犯罪現場','屍體','死因','自殺','他殺','傷口','射擊殘跡','彈頭'],
+  '犯偵・偵查犯罪':['偵查','搜索','扣押','拘提','逮捕','通緝','現行犯','緊急逮捕','羈押','跟監','跟蹤監視','線民','臥底','誘捕','誘陷','釣魚','控制下交付','偵訊','訊問','詢問','筆錄','自白','犯罪嫌疑人','被告','刑事訴訟法','移送','解送','偵查不公開','警察偵查犯罪手冊','偵查計畫','情資','犯罪剖繪','側寫','犯罪手法','刑案','組織犯罪','幫派','詐欺','車手','洗錢','毒品','販毒','槍砲','竊盜','強盜','搶奪','殺人','擄人勒贖','綁架','恐嚇','走私','人口販運','貪污','網路犯罪','證人保護','檢察官','司法警察'],
+  '犯偵・通訊監察':['通訊監察','通訊偵監','通訊保障及監察法','通保法','監聽','監察書','通聯紀錄','通信紀錄','通訊紀錄','通信使用者資料','調取票','基地台','截收','監錄','網路流量','IP位址','數位通訊'],
+  '犯偵・性平事件':['性侵害','性騷擾','性別平等','性平','性剝削','性影像','私密影像','偷拍','妨害性自主','強制性交','猥褻','性交易','跟蹤騷擾','跟騷','家庭暴力','家暴','保護令','約會暴力','數位性別暴力','兒少性','性別暴力','性犯罪','減述作業','被害人保護']
+};
+const CI_CATS=Object.keys(CI_KW).concat(['犯偵・其他']);
+function ciCat(q){
+  const t=qtext(q).replace(/\s/g,'');const fc=classify(qtext(q),q.type);const fk=CI_KW['犯偵・刑事鑑識'].filter(k=>t.includes(k));
+  // 列入鑑識類科需要至少兩個不同的鑑識關鍵字（避免「捺印指紋」「酒駕」這類順帶提到的字誤判）
+  const fcats=fc.mode==='direct'?fc.hits.filter(h=>h.s.length&&!STRICT.has(h.cat)&&new Set(h.s.concat(fk)).size>=2).map(h=>h.cat):[];
+  const W={'犯偵・通訊監察':2,'犯偵・性平事件':2};
+  const sc=Object.keys(CI_KW).map(c=>{const h=CI_KW[c].filter(k=>t.includes(k));return {c,h,n:h.length*(W[c]||1)};});
+  sc[0].n+=fcats.length*2;if(fcats.length)sc[0].h=sc[0].h.concat(fcats);
+  const mx=Math.max(...sc.map(x=>x.n));
+  const subs=mx<=0?['犯偵・其他']:sc.filter(x=>x.n===mx||(x.n>=2&&x.n>=mx*0.6)).map(x=>x.c);
+  if(fcats.length&&!subs.includes('犯偵・刑事鑑識'))subs.unshift('犯偵・刑事鑑識');
+  return {subs,fcats,hits:sc.filter(x=>x.n>0).map(x=>({cat:x.c.replace('犯偵・',''),s:x.h.slice(0,3),w:[]}))};
+}
+const ALL_CATS=CAT_NAMES.concat(GEN_CATS,POL_CATS,CI_CATS);
 /* ===== 科目 ===== */
 const SUBJECTS=[['刑事生物',['刑事生物','鑑識生物']],['物理鑑識',['物理鑑識']],['刑事化學',['刑事化學','鑑識化學']],['警察情境',['警察情境']],['犯罪偵查',['犯罪偵查','犯罪偵杳','犯偵']],['英文&憲法',['中華民國憲法','警察專業英文','憲法','專業英文']],['國文',['國文']],
   /* 99 年以前的舊制考科（刑事化學、犯罪偵查、國文與新制同名，直接併入） */
-  ['刑事鑑識（99年）',['刑事鑑識']],['現場與證物處理（99年）',['現場與證物處理','現場及證物處理','現場與證物','現場及證物']],['中華民國憲法（99年）',['中華民國憲法（99年）']],['法學知識與英文（99年）',['法學知識與英文','法學知識']],['警察法規（99年）',['警察法規']]];
-const OLD_SUBJ=new Set(['中華民國憲法（99年）','刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）']);
+  ['刑事鑑識（舊制）',['刑事鑑識']],['現場與證物處理（舊制）',['現場與證物處理','現場及證物處理','現場與證物','現場及證物']],['中華民國憲法（舊制）',['中華民國憲法（舊制）']],['法學知識與英文（舊制）',['法學知識與英文','法學知識']],['警察法規（舊制）',['警察法規']]];
+const OLD_SUBJ=new Set(['中華民國憲法（舊制）','刑事鑑識（舊制）','現場與證物處理（舊制）','法學知識與英文（舊制）','警察法規（舊制）']);
 /* 比對順序：舊制科目名稱較長且會包含新制別名（如「法學知識與英文（包括中華民國憲法…）」），需先比對；
    但新制「警察情境實務（包括警察法規…）」要比「警察法規」先比對 */
-const SUBJ_MATCH=(()=>{const by=Object.fromEntries(SUBJECTS);const first=['警察情境','刑事鑑識（99年）','現場與證物處理（99年）','法學知識與英文（99年）','警察法規（99年）'];return first.map(n=>[n,by[n]]).concat(SUBJECTS.filter(x=>!first.includes(x[0])));})();
+const SUBJ_MATCH=(()=>{const by=Object.fromEntries(SUBJECTS);const first=['警察情境','刑事鑑識（舊制）','現場與證物處理（舊制）','法學知識與英文（舊制）','警察法規（舊制）'];return first.map(n=>[n,by[n]]).concat(SUBJECTS.filter(x=>!first.includes(x[0])));})();
 const SUBJ_NAMES=SUBJECTS.map(x=>x[0]),UNSUB='未歸類科目';
-const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物','刑事鑑識（99年）','現場與證物處理（99年）']);
-const SUBJ_RENAME={'犯偵':'犯罪偵查','刑事鑑識（99年前）':'刑事鑑識（99年）','現場與證物處理（99年前）':'現場與證物處理（99年）','法學知識與英文（99年前）':'法學知識與英文（99年）','警察法規（99年前）':'警察法規（99年）'};
+const CLASSIFY_SUBJ=new Set(['物理鑑識','刑事化學','刑事生物','刑事鑑識（舊制）','現場與證物處理（舊制）']);
+const SUBJ_RENAME={'犯偵':'犯罪偵查','刑事鑑識（99年）':'刑事鑑識（舊制）','現場與證物處理（99年）':'現場與證物處理（舊制）','法學知識與英文（99年）':'法學知識與英文（舊制）','警察法規（99年）':'警察法規（舊制）','中華民國憲法（99年）':'中華民國憲法（舊制）','刑事鑑識（99年前）':'刑事鑑識（舊制）','現場與證物處理（99年前）':'現場與證物處理（舊制）','法學知識與英文（99年前）':'法學知識與英文（舊制）','警察法規（99年前）':'警察法規（舊制）'};
 /* 舊制科目只用於 99 年（含）以前的考卷；年度較新的考卷不會被歸到舊制科目 */
 let CANON_YEAR=null;
-function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(!(CANON_YEAR>99&&OLD_SUBJ.has(n)))if(n==='英文&憲法'&&CANON_YEAR&&CANON_YEAR<=99&&!/英文/.test(c)&&al.some(a=>c.includes(a)))return '中華民國憲法（99年）';else if(al.some(a=>c.includes(a)))return n;}return null;}
+function canonSubject(...texts){for(const t of texts){if(!t)continue;const c=String(t).replace(/\s+/g,'').replace(/本國文字|國文字/g,'').replace(/刑事鑑識(?:人員|類|組|科)/g,'');for(const [n,al] of SUBJ_MATCH)if(!(CANON_YEAR>99&&OLD_SUBJ.has(n)))if(n==='英文&憲法'&&CANON_YEAR&&CANON_YEAR<=99&&!/英文/.test(c)&&al.some(a=>c.includes(a)))return '中華民國憲法（舊制）';else if(al.some(a=>c.includes(a)))return n;}return null;}
 function subjOf(f){if(!f)return UNSUB;const ov=S.subjOv[f.id];if(ov)return SUBJ_RENAME[ov]||ov;const m=f.meta||{};const hl=(f.head||'').split('\n');const sl=hl.flatMap((l,i)=>/科\s*目/.test(l)?[l,hl[i+1]||'']:[]).join(' ');CANON_YEAR=fileYear(f);try{return canonSubject(m.subject,sl,f.head,baseName(f.name))||UNSUB;}finally{CANON_YEAR=null;}}
 
 function mkRe(k){const e=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return /^[A-Za-z0-9 .\/\-]+$/.test(k)?new RegExp('(?<![A-Za-z0-9])'+e+'(?![A-Za-z])','i'):new RegExp(e);}
@@ -395,9 +416,8 @@ function classify(text,type){
 }
 function genCat(q){
   if(q.subject==='國文')return ['國文'];
-  if(q.subject==='犯罪偵查')return ['犯罪偵查'];
-  if(q.subject==='中華民國憲法（99年）')return ['憲法'];
-  if(q.subject==='法學知識與英文（99年）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
+  if(q.subject==='中華民國憲法（舊制）')return ['憲法'];
+  if(q.subject==='法學知識與英文（舊制）'){const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4||/英譯中|中譯英|English/.test(q.text)?'英文':'法學知識'];}
   if(q.subject==='英文&憲法'){if(/英譯中|中譯英|漢譯英|英譯漢|翻譯成英文|譯成英文|譯為英文|英文作文|English/.test(q.text))return ['英文'];const t=q.text.replace(/\s/g,'');const lat=(t.match(/[A-Za-z]/g)||[]).length;return [lat>t.length*0.4?'英文':'憲法'];}
   return null;
 }
@@ -1074,7 +1094,8 @@ function recompute(){
     const hit=CLS_CACHE.get(q.qid);if(hit&&hit.k===key){CLS.set(q.qid,hit.v);continue;}
     const ov=ovr&&ovr.filter(c=>ALL_CATS.includes(c));
     const g=genCat(q);let v;
-    if(POL_SUBJ.has(q.subject)){const pc=polCat(q);v=ov&&ov.length?{mode:'manual',cats:ov,hits:pc.hits,pol:true}:{mode:'auto',cats:pc.cats,hits:pc.hits,pol:true};}
+    if(q.subject==='犯罪偵查'){const ci=ciCat(q);const m=ov&&ov.length;v=m?{mode:'manual',cats:['犯罪偵查'].concat(CI_CATS.filter(c=>ov.includes(c)),CAT_NAMES.filter(c=>ov.includes(c))),hits:ci.hits,ci:true}:{mode:'auto',cats:['犯罪偵查'].concat(ci.subs,ci.fcats),hits:ci.hits,ci:true};}
+    else if(POL_SUBJ.has(q.subject)){const pc=polCat(q);v=ov&&ov.length?{mode:'manual',cats:ov,hits:pc.hits,pol:true}:{mode:'auto',cats:pc.cats,hits:pc.hits,pol:true};}
     else if(g)v=ov&&ov.length&&q.subject==='英文&憲法'?{mode:'manual',cats:ov,hits:[],gen:true}:{mode:'subject',cats:g,hits:[],gen:true};
     else if(!CLASSIFY_SUBJ.has(q.subject))v={mode:'skip',cats:[],hits:[]};
     else{const c=classify(qtext(q),q.type);v=ov&&ov.length?{mode:'manual',cats:ov,hits:c.hits}:c;}
@@ -1112,7 +1133,8 @@ function renderSide(){
   h+=sec('subj','科目',x,g.size);
   h+=sec('fcat','鑑識類科',CAT_NAMES.map(catBtn).join(''),CAT_NAMES.length);
   h+=sec('pcat','警察情境・警察法規類科','<button class="nav-a'+on('news')+'" data-go="news"><span>📰 時事分析</span><span class="c">'+(S.mats||[]).filter(isNews).length+'</span></button>'+POL_CATS.map(catBtn).join(''),POL_CATS.length);
-  h+=sec('gcat','一般科目類科',GEN_CATS.map(catBtn).join(''),GEN_CATS.length);
+  const subBtn=n=>catBtn(n).replace('class="nav-a','class="nav-a subc').replace('<span>'+esc(n)+'</span>','<span>'+esc(n.replace('犯偵・',''))+'</span>');
+  h+=sec('gcat','一般科目類科',GEN_CATS.map(n=>catBtn(n)+(n==='犯罪偵查'?CI_CATS.map(subBtn).join(''):'')).join(''),GEN_CATS.length);
   x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
   x+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(y=>S.mine&&S.mine.has(y.id)).length)+'</span></button>';
   x+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
@@ -1202,7 +1224,7 @@ function setInfo(){
   if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
-  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=POL_CATS.includes(r.k)?'警察情境、警察法規（99年）的題目依關鍵字分類，比對不到的歸「綜合類」；管理者可手動調整':GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物，以及 99 年的刑事鑑識、現場與證物處理，依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=CI_CATS.includes(r.k)?'犯罪偵查的題目依關鍵字細分，可同時屬於多個分類；與鑑識相關的題目也會列入對應的鑑識類科。管理者可手動調整':POL_CATS.includes(r.k)?'警察情境、警察法規（舊制）的題目依關鍵字分類，比對不到的歸「綜合類」；管理者可手動調整':GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物、舊制的刑事鑑識與現場與證物處理，以及犯罪偵查中與鑑識相關的題目，依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
@@ -1225,7 +1247,7 @@ function vSet(m){
   const pinfo=[(fl.y.length?'年份 '+fl.y.length+' 個':'全部年份'),'匯出'].join('・');
   h+='<details class="fold" id="fold"'+(S.foldOpen?' open':'')+'><summary><span>年份篩選・匯出・說明</span><span class="note">'+esc(pinfo)+'</span></summary><div class="foldin">'+(info.sub?'<div class="note" style="margin:0 0 10px">'+esc(info.sub)+'</div>':'');
   if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
-  h+='<div class="expbar"><span class="lbl">匯出目前 '+list.length+' 題</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><label class="note"><input type="checkbox" id="exa"'+(S.expAns!==false?' checked':'')+'> 含答案與參考答案</label></div></div></details>';
+  h+='<div class="expbar"><span class="lbl">匯出目前 '+list.length+' 題</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><span class="note">按下後可選擇匯出題目或答案</span></div></div></details>';
   m.innerHTML=h+'<div id="body"></div>';
   {const yb=m.querySelector('.ybar');if(yb){bindGo(yb);const on=yb.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}}
   m.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
@@ -1235,31 +1257,63 @@ function vSet(m){
   m.querySelectorAll('.yck input').forEach(c=>c.onchange=()=>upd());
   const ya=$('#yall');if(ya)ya.onclick=()=>{m.querySelectorAll('.yck input').forEach(c=>c.checked=true);upd();};
   const yn=$('#ynone');if(yn)yn.onclick=()=>{m.querySelectorAll('.yck input').forEach(c=>c.checked=false);upd();};
-  $('#exa').onchange=e=>{S.expAns=e.target.checked;};
   $('#fold').addEventListener('toggle',e=>{S.foldOpen=e.target.open;});
   const ttl=()=>info.title+(fl.y.length?'（'+fl.y.slice().sort().join('、')+' 年）':'')+(fl.s?'・'+fl.s:'')+(fl.t?'・'+fl.t:'')+(fl.q?'・含「'+fl.q+'」':'');
-  $('#exw').onclick=()=>exportDocx(list,ttl(),$('#exa').checked);
-  $('#exp').onclick=()=>exportPdf(list,ttl(),$('#exa').checked);
+  $('#exw').onclick=()=>exportDialog(list,ttl(),'docx');
+  $('#exp').onclick=()=>exportDialog(list,ttl(),'pdf');
   if(!list.length){$('#body').innerHTML='<div class="card note">沒有符合的題目。</div>';return;}
   r.mode==='quiz'?quizView($('#body'),list):listView($('#body'),list,r.kind==='manual');
 }
 /* ===== 匯出 Word / PDF ===== */
-function expItems(list,withAns){
-  return list.map(q=>{const {stem,opts}=qparts(q);const a=withAns?ansOf(q):null;const ma=withAns?S.ma[q.qid]:null;
-    return {head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),stem,opts,ans:a,
-      ma:ma?{title:(q.type==='申論'?'參考答案':'詳解')+'（'+((COV[ma.coverage]||COV.full)[0])+'）',text:clean((q.type==='申論'?ma.answer:(ma.explain||ma.answer))||''),src:(ma.sources||[]).map(x=>(x.doc||'')+(x.loc?'（'+x.loc+'）':'')).join('；')}:null};});
+const expEss=q=>q.type==='申論'||isEss(q);
+/* 匯出前彈出視窗：勾選要匯出題目、選擇題答案、參考答案（可分開匯出） */
+function exportDialog(list,title,fmt){
+  const old=$('#xdlg');if(old)old.remove();
+  const o=S.expOpt||(S.expOpt={q:true,a:false,m:false});
+  const mc=list.filter(q=>!expEss(q)),mcA=mc.filter(q=>ansOf(q)).length,es=list.length-mc.length,maN=list.filter(q=>S.ma[q.qid]).length;
+  const d=document.createElement('div');d.id='xdlg';d.className='mask';
+  d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xdt"><h3 id="xdt">即將匯出 '+(fmt==='docx'?'Word':'PDF')+'</h3><div class="note">'+esc(title)+'<br>共 '+list.length+' 題：選擇題 '+mc.length+' 題（'+mcA+' 題有標準答案）、申論題 '+es+' 題'+(maN?'；參考答案／詳解 '+maN+' 題':'')+'</div><div class="dq">要匯出哪些內容？</div>'
+   +'<label class="xck"><input type="checkbox" data-xo="q"'+(o.q?' checked':'')+'> 題目</label>'
+   +'<label class="xck"><input type="checkbox" data-xo="a"'+(o.a?' checked':'')+(mc.length?'':' disabled')+'> 選擇題答案'+(mc.length?'':'（沒有選擇題）')+'</label>'
+   +'<label class="xck"><input type="checkbox" data-xo="m"'+(o.m?' checked':'')+(maN?'':' disabled')+'> 參考答案／詳解'+(maN?'':'（目前沒有）')+'</label>'
+   +'<div class="note xhint"></div><div class="actions" style="justify-content:flex-end;margin-top:8px"><button class="btn sm" data-x>取消</button><button class="btn primary sm" data-xgo>匯出</button></div></div>';
+  document.body.appendChild(d);
+  const get=k=>{const c=d.querySelector('[data-xo="'+k+'"]');return c.checked&&!c.disabled;};
+  const hint=()=>{const q=get('q'),a=get('a'),m=get('m');
+    d.querySelector('.xhint').textContent=!q&&!a&&!m?'請至少勾選一項。':q&&!a&&!m?'只輸出題目，不含任何答案。':q?'題目後面直接附上'+(a?'答案':'')+(a&&m?'與':'')+(m?'參考答案':'')+'。':'只輸出答案'+(m?'與參考答案':'')+'，題號與題目檔相同，可搭配題目檔使用。';
+    d.querySelector('[data-xgo]').disabled=!q&&!a&&!m;};
+  hint();d.querySelectorAll('[data-xo]').forEach(c=>c.onchange=hint);
+  const close=()=>{d.remove();document.removeEventListener('keydown',onKey);};
+  const onKey=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',onKey);
+  d.onclick=async e=>{
+    if(e.target===d||e.target.closest('[data-x]')){close();return;}
+    if(!e.target.closest('[data-xgo]'))return;
+    const opt={q:get('q'),a:get('a'),m:get('m')};S.expOpt={q:opt.q,a:d.querySelector('[data-xo="a"]').checked,m:d.querySelector('[data-xo="m"]').checked};
+    const t=title+(opt.q?(opt.a||opt.m?'（題目與答案）':'（題目）'):'（答案）');close();
+    try{fmt==='docx'?await exportDocx(list,t,opt):exportPdf(list,t,opt);}catch(x){toast('匯出失敗：'+(x.message||x));}
+  };
+}
+function expItems(list,opt){
+  return list.map((q,i)=>{const {stem,opts}=qparts(q);const ess=expEss(q);const a=opt.a&&!ess?ansOf(q):null;const ma=opt.m?S.ma[q.qid]:null;
+    return {no:i+1,ess,head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),stem,opts,ans:a,
+      ma:ma?{title:(q.type==='申論'?'參考答案':'詳解')+'（'+((COV[ma.coverage]||COV.full)[0])+'）',text:clean((q.type==='申論'?ma.answer:(ma.explain||ma.answer))||''),src:(ma.sources||[]).map(x=>(x.doc||'')+(x.loc?'（'+x.loc+'）':'')).join('；')}:null};})
+   // 只匯出答案時：申論題沒有參考答案就略過；題號維持與題目檔相同
+   .filter(it=>opt.q||(!it.ess&&opt.a)||it.ma);
 }
 const fnSafe=s=>String(s).replace(/[\\/:*?"<>|]/g,'_').slice(0,80);
-async function exportDocx(list,title,withAns){
+async function exportDocx(list,title,opt){
   const X=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const run=(t,o)=>{o=o||{};return '<w:r><w:rPr>'+(o.b?'<w:b/>':'')+(o.color?'<w:color w:val="'+o.color+'"/>':'')+(o.sz?'<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>':'')+'</w:rPr><w:t xml:space="preserve">'+X(t)+'</w:t></w:r>';};
   const para=(t,o)=>{o=o||{};const lines=String(t).split('\n');return '<w:p><w:pPr>'+(o.style?'<w:pStyle w:val="'+o.style+'"/>':'')+(o.keep?'<w:keepNext/>':'')+(o.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.shade+'"/>':'')+'<w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after==null?60:o.after)+'"/>'+(o.ind?'<w:ind w:left="'+o.ind+'" w:hanging="'+(o.hang||0)+'"/>':'')+'</w:pPr>'+lines.map((l,i)=>(i?'<w:r><w:br/></w:r>':'')+run(l,o)).join('')+'</w:p>';};
-  let body=para(title,{style:'Title',after:120})+para('共 '+list.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW'),{color:'666666',sz:20,after:240});
-  expItems(list,withAns).forEach((it,i)=>{
-    body+=para((i+1)+'. '+it.head+(it.cats?'　〔'+it.cats+'〕':''),{style:'Heading2',keep:true,before:240});
-    body+=para(it.stem,{after:80,keep:!!it.opts.length});
+  const items=expItems(list,opt);
+  let body=para(title,{style:'Title',after:120})+para('共 '+items.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW'),{color:'666666',sz:20,after:240});
+  items.forEach(it=>{
+    if(!opt.q){body+=para(it.no+'. '+it.head+(!it.ess&&opt.a?'　答案：'+(it.ans||'未公布'):''),{b:!it.ma,keep:!!it.ma,before:it.ma?160:0,after:40});}
+    else{
+    body+=para(it.no+'. '+it.head+(it.cats?'　〔'+it.cats+'〕':''),{style:'Heading2',keep:true,before:240});
+    body+=para(it.stem,{after:80,keep:!it.ess&&!!it.opts.length});
     it.opts.forEach((o,k)=>{body+=para('('+o.k+') '+o.t,{ind:480,hang:480,after:20,keep:k<it.opts.length-1});});
-    if(withAns&&it.opts.length)body+=para('答案：'+(it.ans||'無標準答案資料'),{b:true,color:'1F7A4A',before:60});
+    if(opt.a&&!it.ess)body+=para('答案：'+(it.ans||'無標準答案資料'),{b:true,color:'1F7A4A',before:60});}
     if(it.ma){body+=para(it.ma.title,{b:true,color:'1F7A4A',before:80,after:20,shade:'E3F3EA',keep:true});body+=para(it.ma.text,{shade:'E3F3EA',after:20});if(it.ma.src)body+=para('出處：'+it.ma.src,{color:'666666',sz:18,shade:'E3F3EA'});}
   });
   const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1304" w:bottom="1440" w:left="1304" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
@@ -1273,12 +1327,15 @@ async function exportDocx(list,title,withAns){
   const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   saveBlob(fnSafe(title)+'.docx',blob);toast('已產生 Word 檔');
 }
-function exportPdf(list,title,withAns){
+function exportPdf(list,title,opt){
   const E=esc;
-  let h='<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4;margin:18mm 16mm}body{font-family:"DFKai-SB","BiauKai","標楷體","Kaiti TC","Noto Serif TC",serif;font-size:12pt;line-height:1.6;color:#000}h1{font-size:18pt;text-align:center;margin:0 0 4px}.sub{text-align:center;color:#555;font-size:10pt;margin-bottom:14px}.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px}.hd{font-weight:700;color:#2f5d8a;border-bottom:1px solid #ccc;font-size:11pt;margin-bottom:4px;break-after:avoid}.st{white-space:pre-wrap}.op{padding-left:2.2em;text-indent:-2.2em;margin:1px 0}.an{color:#1f7a4a;font-weight:700;margin-top:4px}.ma{background:#e3f3ea;border-left:3px solid #1f7a4a;padding:6px 10px;margin-top:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ma b{color:#1f7a4a}.ma .tx{white-space:pre-wrap}.ma .src{color:#555;font-size:9pt;margin-top:4px}</style></head><body><h1>'+E(title)+'</h1><div class="sub">共 '+list.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW')+'</div>';
-  expItems(list,withAns).forEach((it,i)=>{
-    h+='<div class="q"><div class="hd">'+(i+1)+'. '+E(it.head)+(it.cats?'　〔'+E(it.cats)+'〕':'')+'</div><div class="st">'+E(it.stem)+'</div>'+it.opts.map(o=>'<div class="op">('+o.k+') '+E(o.t)+'</div>').join('');
-    if(withAns&&it.opts.length)h+='<div class="an">答案：'+E(it.ans||'無標準答案資料')+'</div>';
+  let h='<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4;margin:18mm 16mm}body{font-family:"DFKai-SB","BiauKai","標楷體","Kaiti TC","Noto Serif TC",serif;font-size:12pt;line-height:1.6;color:#000}h1{font-size:18pt;text-align:center;margin:0 0 4px}.sub{text-align:center;color:#555;font-size:10pt;margin-bottom:14px}.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px}.hd{font-weight:700;color:#2f5d8a;border-bottom:1px solid #ccc;font-size:11pt;margin-bottom:4px;break-after:avoid}.st{white-space:pre-wrap}.op{padding-left:2.2em;text-indent:-2.2em;margin:1px 0}.an{color:#1f7a4a;font-weight:700;margin-top:4px}.ma{background:#e3f3ea;border-left:3px solid #1f7a4a;padding:6px 10px;margin-top:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ma b{color:#1f7a4a}.ma .tx{white-space:pre-wrap}.ma .src{color:#555;font-size:9pt;margin-top:4px}.ar{margin:2px 0}.ar b{color:#1f7a4a}</style></head><body><h1>'+E(title)+'</h1>';
+  const items=expItems(list,opt);h+='<div class="sub">共 '+items.length+' 題・匯出日期 '+new Date().toLocaleDateString('zh-TW')+'</div>';
+  items.forEach(it=>{
+    if(!opt.q){h+='<div class="'+(it.ma?'q':'ar')+'"><div'+(it.ma?' class="hd"':'')+'>'+it.no+'. '+E(it.head)+(!it.ess&&opt.a?'　<b>答案：'+E(it.ans||'未公布')+'</b>':'')+'</div>';}
+    else{
+    h+='<div class="q"><div class="hd">'+it.no+'. '+E(it.head)+(it.cats?'　〔'+E(it.cats)+'〕':'')+'</div><div class="st">'+E(it.stem)+'</div>'+it.opts.map(o=>'<div class="op">('+o.k+') '+E(o.t)+'</div>').join('');
+    if(opt.a&&!it.ess)h+='<div class="an">答案：'+E(it.ans||'無標準答案資料')+'</div>';}
     if(it.ma)h+='<div class="ma"><b>'+E(it.ma.title)+'</b><div class="tx">'+E(it.ma.text)+'</div>'+(it.ma.src?'<div class="src">出處：'+E(it.ma.src)+'</div>':'')+'</div>';
     h+='</div>';
   });
@@ -1306,7 +1363,7 @@ function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="s
 const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
 function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
 function edHTML(q,open){
-  const c=CLS.get(q.qid),opts=q.subject==='英文&憲法'?['英文','憲法']:POL_SUBJ.has(q.subject)?POL_CATS:CAT_NAMES,sel=new Set(c.mode==='none'?[]:c.cats);
+  const c=CLS.get(q.qid),opts=q.subject==='英文&憲法'?['英文','憲法']:q.subject==='犯罪偵查'?CI_CATS.concat(CAT_NAMES):POL_SUBJ.has(q.subject)?POL_CATS:CAT_NAMES,sel=new Set(c.mode==='none'?[]:c.cats);
   return '<div class="ed'+(open?'':' hidden')+'"><div class="chips">'+opts.map(n=>'<button class="chip'+(sel.has(n)?' on':'')+'" data-c="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div><div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm primary" data-save>儲存</button>'+(c.mode==='manual'?'<button class="btn sm" data-reset>還原自動分類</button>':'')+'</div></div>';
 }
 function kwHTML(q){const c=CLS.get(q.qid);if(c.gen||c.mode==='skip'||!ME.is_admin)return '';return '<span class="kw">命中：'+(c.hits&&c.hits.length?c.hits.slice(0,4).map(h=>esc(h.cat)+'（'+esc(h.s.concat(h.w).slice(0,3).join('、'))+'）').join('；'):'無')+'</span>';}
