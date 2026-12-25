@@ -873,16 +873,34 @@ function assignFigs(qs,figs,pm){
       if(qi>=0)break;}
     if(qi<0)continue;const q=qs[qi];
     if(f.txt&&!(q.type==='測驗'&&splitOpts(q.text).opts.length<4))continue;   // 文字圖片只補給選項讀不完整的題目
-    res.push({no:q.no,type:q.type,section:q.section||'',blob:f.blob,w:f.w,h:f.h,txt:f.txt||undefined});}
+    res.push({no:q.no,type:q.type,section:q.section||'',blob:f.blob,w:f.w,h:f.h,txt:f.txt||undefined,inner:f.txt?undefined:f.inner.map(nz).filter(x=>x.length>=2).slice(0,60)});}
   return res;
 }
 /* 顯示附圖：從雲端下載後快取成網址 */
 const FIGURL=new Map();
 function figsOf(q){const f=fileOf(q.fid);const fs=f&&f.meta&&f.meta.figs;if(!fs)return [];return fs.filter(x=>x.no===q.no&&x.type===q.type&&(x.section||'')===(q.section||'')&&!(x.txt&&q.orig!=null));}   // 已校對文字的題目不再顯示文字圖片
+/* 題幹中與附圖（表格）內容重複的文字行：從顯示中拿掉，附圖放在原本表格的位置；題目原文不變（搜尋與分類照常） */
+const FIGNZ=t=>String(t).replace(/[(（][A-DＡ-Ｄ一二三四五六七八九十][)）]|____/g,'').replace(/[\s\uE000-\uF8FF]/g,'');
+function stemFigs(q,stem){
+  const fs=figsOf(q),lines=String(stem).split('\n'),at=new Map(),drop=new Set(),rest=[];
+  for(const f of fs){const inn=(f.inner||[]).map(FIGNZ);let first=-1,n=0;
+    const pool=new Map();for(const ch of inn.join(''))pool.set(ch,(pool.get(ch)||0)+1);
+    const cover=z=>{const m=new Map(pool);let k=0;for(const ch of z){const c=m.get(ch)||0;if(c>0){k++;m.set(ch,c-1);}}return k/z.length;};
+    if(inn.length)lines.forEach((l,i)=>{if(drop.has(i))return;const z=FIGNZ(l);if(z.length>=2&&(inn.some(x=>x===z||(z.length>=4&&x.includes(z)))||(z.length>=3&&cover(z)>=0.85))){drop.add(i);n++;if(first<0)first=i;}});
+    if(n>=2||(n===1&&inn.length===1)){if(!at.has(first))at.set(first,[]);at.get(first).push(f);}
+    else{if(n===1)for(const i of [...drop])if(FIGNZ(lines[i]).length&&first===i)drop.delete(i);rest.push(f);}}
+  const parts=[];let buf=[];
+  lines.forEach((l,i)=>{if(at.has(i)){if(buf.length)parts.push({t:buf.join('\n')});buf=[];parts.push({f:at.get(i)});}if(!drop.has(i))buf.push(l);});
+  if(buf.length)parts.push({t:buf.join('\n')});
+  return {parts,rest,text:parts.filter(p=>p.t!=null).map(p=>p.t).join('\n')};
+}
+const figImg=x=>'<img data-fig="'+esc(x.path)+'" alt="附圖" width="'+Math.round(x.w*0.65)+'" style="max-width:100%;height:auto">';
+function stemHTML(q,stem,cls){const sf=stemFigs(q,stem);if(!sf.parts.some(p=>p.f)&&!sf.rest.length)return '<div class="'+cls+'">'+esc(stem)+'</div>';
+  return sf.parts.map(p=>p.f?'<div class="qfigs">'+p.f.map(figImg).join('')+'</div>':'<div class="'+cls+'">'+esc(p.t.replace(/^\n+|\n+$/g,''))+'</div>').join('')+(sf.rest.length?'<div class="qfigs">'+sf.rest.map(figImg).join('')+'</div>':'');}
 function figHTML(q){const fs=figsOf(q);if(!fs.length)return '';return '<div class="qfigs">'+fs.map(x=>'<img data-fig="'+esc(x.path)+'" alt="附圖" width="'+Math.round(x.w*0.65)+'" style="max-width:100%;height:auto">').join('')+'</div>';}
 async function figUrl(path){if(FIGURL.has(path))return FIGURL.get(path);const pr=(async()=>{const {data,error}=await SB.storage.from('exams').download(path);if(error||!data)return '';return URL.createObjectURL(data);})();FIGURL.set(path,pr);return pr;}
 function fillFigs(root){(root||document).querySelectorAll('img[data-fig]:not([src])').forEach(async im=>{const u=await figUrl(im.dataset.fig);if(u)im.src=u;else im.replaceWith(Object.assign(document.createElement('span'),{className:'note',textContent:'（附圖載入失敗）'}));});}
-async function uploadFigs(id,figs){const meta=[];let i=0;for(const f of figs){const path='figs/'+id+'/'+(i++)+'.png';const up=await SB.storage.from('exams').upload(path,f.blob,{upsert:true,contentType:'image/png'});if(up.error)continue;FIGURL.delete(path);meta.push({path,no:f.no,type:f.type,section:f.section,w:f.w,h:f.h,txt:f.txt||undefined});}return meta;}
+async function uploadFigs(id,figs){const meta=[];let i=0;for(const f of figs){const path='figs/'+id+'/'+(i++)+'.png';const up=await SB.storage.from('exams').upload(path,f.blob,{upsert:true,contentType:'image/png'});if(up.error)continue;FIGURL.delete(path);meta.push({path,no:f.no,type:f.type,section:f.section,w:f.w,h:f.h,txt:f.txt||undefined,inner:f.inner&&f.inner.length?f.inner:undefined});}return meta;}
 /* 一般切題與版面切題，取測驗題切得比較完整的一種（有 4–5 個選項的題數較多者） */
 /* 選項標記是圖形（抽不出 (A)(B)）但題號是文字的考卷：依版面找出每題的選項列，用空白切開各選項 */
 function fillOptsFromLayout(qs,pm){
@@ -1428,7 +1446,8 @@ function exportDialog(list,title,fmt){
 }
 function expItems(list,opt){
   return list.map((q,i)=>{const {stem,opts}=qparts(q);const ess=expEss(q);const a=opt.a&&!ess?ansOf(q):null;const ma=opt.m?S.ma[q.qid]:null;
-    return {no:i+1,ess,figs:opt.q?figsOf(q):[],head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),stem,opts,ans:a,
+    const sfx=opt.q?stemFigs(q,stem):null;
+    return {no:i+1,ess,figs:opt.q?figsOf(q):[],stem:sfx?sfx.text:stem,head:(q.year?q.year+' 年':'年度未辨識')+'・'+q.subject+'・'+(q.type==='申論'?'申論 '+q.no+'、':'測驗 第 '+q.no+' 題'),cats:(CLS.get(q.qid).cats||[]).join('、'),opts,ans:a,
       ma:ma?{title:(q.type==='申論'?'參考答案':'詳解')+'（'+((COV[ma.coverage]||COV.full)[0])+'）',text:clean((q.type==='申論'?ma.answer:(ma.explain||ma.answer))||''),src:(ma.sources||[]).map(x=>(x.doc||'')+(x.loc?'（'+x.loc+'）':'')).join('；')}:null};})
    // 只匯出答案時：申論題沒有參考答案就略過；題號維持與題目檔相同
    .filter(it=>opt.q||(!it.ess&&opt.a)||it.ma);
@@ -1514,7 +1533,7 @@ function listView(el,list,editOpen){
   let h='<div class="card"><ol class="qlist">';
   for(const q of shown){
     const {stem,opts}=qparts(q),ans=ansOf(q);
-    h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div><div class="qs">'+esc(stem)+'</div>'+figHTML(q);
+    h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div>'+stemHTML(q,stem,'qs');
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
     h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+(ME.is_admin?'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button>':'')+'</div>'+(ME.is_admin?txtEdHTML(q):'')+maHTML(q,false)+(isEss(q)?'':statHTML(q))+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
@@ -1568,7 +1587,7 @@ function quizView(el,list){
   const c=Z.st[q.qid]||(Z.st[q.qid]={sel:null,done:false,text:''});
   const {stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
   let h='<div class="bar"><span>第 <b>'+(Z.pos+1)+'</b> / <b>'+tot+'</b> 題</span><span>已作答 <b>'+R.done+'</b></span><span>答對 <b>'+R.ok+'</b></span><span>答錯 <b>'+R.bad+'</b></span><span>正確率 <b>'+(n?Math.round(R.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><div class="prog"><i style="width:'+(tot?(Z.pos+1)/tot*100:0)+'%"></i></div></div>';
-  h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div><div class="stem">'+esc(stem)+'</div>'+figHTML(q);
+  h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'stem');
   if(isMC){
     h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
     if(c.done){
@@ -1699,7 +1718,7 @@ function vHist(m){
     const badge=x.kind==='mc'?'<span class="tag '+(x.ok?'ok':'bad')+'">'+(x.ok?'答對':'答錯')+'</span>':'<span class="tag type">申論</span>'+(x.p.anonymous?'<span class="tag">匿名</span>':'<span class="tag">具名</span>');
     const brief=x.kind==='mc'?'我選 '+esc(x.choice||'–')+(x.ok?'':'・正解 '+esc(ansOf(q)||'–')):esc(((x.p.body||x.p.file_name||'')+'').replace(/\s+/g,' ').slice(0,40))+((x.p.body||'').length>40?'…':'');
     h+='<details class="hrow"><summary><span class="htime">'+esc(tm)+'</span>'+badge+'<span class="hq">'+esc(qLabel(q))+'　'+esc(stem.replace(/\s+/g,' ').slice(0,50))+(stem.length>50?'…':'')+'</span><span class="hb note">'+brief+'</span></summary><div class="hd">';
-    h+='<div class="tags">'+tagsHTML(q,true)+'</div><div class="qs">'+esc(stem)+'</div>'+figHTML(q);
+    h+='<div class="tags">'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'qs');
     if(x.kind==='mc'){const ans=ansOf(q)||'';h+='<ul class="optl show">'+opts.map(o=>'<li class="'+(ans.includes(o.k)?'ans':'')+(o.k===x.choice&&!x.ok?' mywrong':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+(o.k===x.choice?' <span class="tag '+(x.ok?'ok':'bad')+'">我的選擇</span>':'')+'</li>').join('')+'</ul>'+maHTML(q,true);}
     else h+='<div class="sapanel">'+postHTML(x.p,'a')+'</div>';
     h+='<div class="actions"><button class="btn sm" data-hgo="'+q.qid+'">到刷題模式再做一次</button></div></div></details>';
