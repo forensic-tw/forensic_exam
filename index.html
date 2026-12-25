@@ -591,8 +591,24 @@ function maHTML(q,open){
 }
 function qKey(subject,year,type,no){return [subject,year||0,type,String(no).trim()].join('|');}
 function normNo(no,type){no=String(no||'').replace(/[、.．\s第題]/g,'');if(type==='測驗')return String(parseInt(no,10)||no);return no;}
+/* 校對檔：{format:'forensic-exam-edits', file:'<檔名或考試代碼_科目代碼>', edits:[{no:'1', type:'測驗', text:'題幹\n(A)…\n(B)…'}]}
+   依檔名與題號套用「修改文字」（文字是圖片、讀不到的考卷用） */
+async function importEdits(js){
+  if(!ME.is_admin){toast('只有管理者可以匯入校對檔');return;}
+  recompute();
+  const fs=S.files.filter(f=>baseName(f.name).includes(js.file));
+  if(!fs.length){toast('找不到檔名包含「'+js.file+'」的考卷，請先匯入考卷');return;}
+  const ids=new Set(fs.map(f=>f.id));let ok=0,miss=[];
+  for(const e of js.edits||[]){const type=e.type||(/^\d+$/.test(String(e.no))?'測驗':'申論');
+    const q=S.questions.find(q=>ids.has(q.fid)&&q.type===type&&normNo(q.no,type)===normNo(e.no,type));
+    if(!q){miss.push(e.no);continue;}
+    if(await saveEdit(q,String(e.text||'').trim()))ok++;}
+  CLS_CACHE.clear();recompute();render();
+  toast('已校對 '+ok+' 題'+(miss.length?'；找不到題號：'+miss.join('、'):''),6000);
+}
 async function importAnswers(file){
   let js;try{js=JSON.parse(await file.text());}catch(e){toast('答案檔不是有效的 JSON：'+file.name);return;}
+  if(js&&js.format==='forensic-exam-edits'){await importEdits(js);return;}
   const arr=Array.isArray(js)?js:js.answers;
   if(!Array.isArray(arr)){toast('答案檔格式不符：找不到 answers 清單');return;}
   recompute();
@@ -717,7 +733,7 @@ async function pdfLines(buf,opt){
   opt=opt||{};const FIX=new Map();
   const base=await pdfAssets();
   const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;
-  const lines=[];LAST_LAYOUT=[];
+  const lines=[];LAST_LAYOUT=[];LAST_IMGTXT=0;
   for(let p=1;p<=pdf.numPages;p++){
     const page=await pdf.getPage(p);const tc=await page.getTextContent();
     let streams=null;
@@ -726,6 +742,8 @@ async function pdfLines(buf,opt){
         else if(f===O.showText||f===O.showSpacedText||f===O.nextLineShowText||f===O.nextLineSetSpacingShowText){const gl=f===O.nextLineSetSpacingShowText?a[2]:a[0];if(!Array.isArray(gl))continue;
           if(!streams.has(font))streams.set(font,{buf:[],pos:0});const q=streams.get(font).buf;for(const g of gl){if(g&&typeof g==='object'&&g.unicode&&g.unicode.trim())q.push(g.unicode);}}}
     }catch(e){streams=null;}}
+    /* 有些考卷把部分文字（選項、①②、算式）畫成圖片，文字層讀不到：一頁 8 張以上小圖就記下來，提醒人工校對 */
+    try{const ol=await page.getOperatorList(),O=pdfjsLib.OPS;let n=0;for(const f of ol.fnArray)if(f===O.paintImageMaskXObject||f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintSolidColorImageMask)n++;if(n>=8)LAST_IMGTXT+=n;}catch(e){}
     const items=fixGarbled(tc.items,FIX,streams);
     const rows=[];
     for(const it of items){
@@ -762,7 +780,7 @@ async function pdfLines(buf,opt){
 }
 /* ===== 版面切題：題號與選項標記都是圖形（不是文字）的舊考卷（如 92 年） =====
    依縮排判斷：題幹從固定的 x 位置開始，選項縮排得較深，同一列多個選項之間有大段空白。 */
-let LAST_LAYOUT=null;
+let LAST_LAYOUT=null,LAST_IMGTXT=0;
 /* 一般切題與版面切題，取測驗題切得比較完整的一種（有 4–5 個選項的題數較多者） */
 /* 選項標記是圖形（抽不出 (A)(B)）但題號是文字的考卷：依版面找出每題的選項列，用空白切開各選項 */
 function fillOptsFromLayout(qs,pm){
@@ -875,6 +893,7 @@ function parseMeta(lines,name){
   const g=head.match(/等\s*別\s*[：:]\s*([^\n]+)/); m.grade=g?g[1].replace(/類\s*科.*$/,'').trim():'';
   const ei=lines.slice(0,6).findIndex(l=>/考試/.test(l)&&!/時間|作答/.test(l));let e=ei>=0?lines[ei]:'';if(e&&!/試題$/.test(e)&&lines[ei+1]&&/試題$/.test(lines[ei+1]))e+=lines[ei+1];m.exam=e.replace(/\s+/g,'').replace(/試題$/,'');
   m.isAnswer=/標準答案|測驗式試題答案|更正答案|答案更正/.test(head)||/(?:^|[_\-])(?:ANS|MOD)[a-z]?\d*(?:[_\-.]|$)/i.test(name.replace(/^.*\//,''));
+  if(LAST_IMGTXT)m.imgText=LAST_IMGTXT;
   if(!m.subject){const base=name.replace(/^.*\//,'').replace(/\.[^.]+$/,'');m.subject=base.replace(/^\d+[_\-\s]*/,'').replace(/[_\-]?(試題|答案|標準答案)$/,'')||base;m.subjectGuess=true;}
   return m;
 }
@@ -886,7 +905,11 @@ const isHeadLine=t=>/^\d{2,3}\s*年(?:度)?\s*(?:公務|特種|專門|第|警察
 /* 考卷上寫明的測驗題數（「共10題」），用來檢查切題是否完整 */
 function expectedMC(lines){let n=0;for(const l of lines){const m=joinDigits(l).match(/共\s*(\d{1,3})\s*題/);if(m)n+=+m[1];}return n||null;}
 let MC_CNT=null;
-function mcCheck(f){const m=f.meta||{};if(!m.expectMC||m.isAnswer)return '';const src=S.qAll||S.questions;if(!MC_CNT||MC_CNT.src!==src||MC_CNT.n!==src.length){const m=new Map();for(const q of src)if(q.type==='測驗')m.set(q.fid,(m.get(q.fid)||0)+1);MC_CNT={src,n:src.length,m};}const got=MC_CNT.m.get(f.id)||0;return got===m.expectMC?'':'<div><span class="tag warn" title="考卷寫明測驗題 '+m.expectMC+' 題，實際切出 '+got+' 題，請檢查">應有 '+m.expectMC+' 題</span></div>';}
+function mcCheck(f){const m=f.meta||{};if(m.isAnswer)return '';
+  const src0=S.qAll||S.questions;const short=m.imgText?src0.filter(q=>q.fid===f.id&&q.type==='測驗'&&!isDel(q.qid)&&q.orig==null&&qparts(q).opts.length<4).map(q=>q.no):[];
+  const edited=src0.some(q=>q.fid===f.id&&q.orig!=null);const iw=m.imgText&&(short.length||!edited)?'<div><span class="tag warn" title="這份考卷有部分文字是圖片（例如選項、①②、算式），系統讀不到。'+(short.length?'選項不完整的題目：第 '+short.join('、')+' 題。':'')+'請用「修改文字」校對，或匯入校對檔">部分文字是圖片'+(short.length?'（'+short.length+' 題待校對）':'')+'</span></div>':'';
+  return iw+mcCheck0(f);}
+function mcCheck0(f){const m=f.meta||{};if(!m.expectMC||m.isAnswer)return '';const src=S.qAll||S.questions;if(!MC_CNT||MC_CNT.src!==src||MC_CNT.n!==src.length){const m=new Map();for(const q of src)if(q.type==='測驗')m.set(q.fid,(m.get(q.fid)||0)+1);MC_CNT={src,n:src.length,m};}const got=MC_CNT.m.get(f.id)||0;return got===m.expectMC?'':'<div><span class="tag warn" title="考卷寫明測驗題 '+m.expectMC+' 題，實際切出 '+got+' 題，請檢查">應有 '+m.expectMC+' 題</span></div>';}
 function isRepeatHead(l){const t=l.replace(/\s/g,'');
   return /^\d{2,3}年(?:度)?(?:公務|特種|專門|第[一二]次|國家|警察)/.test(t)&&/考試|試題/.test(t)
     ||/^(?:考試別|等別|類科(?:別|組別)?|科目|代號|頁次|考試時間)[：:]/.test(t)
@@ -919,7 +942,7 @@ function splitQuestions0(lines){
   const qs=[];let cur=null,section='',expCN=1,expN=1,started=false,pas=null,sub=0;
   /* 數字＋單位開頭的句子（如「24 小時內」「第 8 條」「15 分」）不是題號；
      但「69 分析歹徒…」「3 年齡…」「5 元素…」這類單位字其實是詞的開頭，仍算題號 */
-  const UNIT=/^\d+\s*(分(?!析|別|子|類|配|布|泌|工|局|數|離|辨|解|裂|成|開|享|段|組|散|署|隊|裝|攤|居|化|手|身|割|光|批|期|量|鐘|駐|會|屬|擔|攤|贓|權|際|發|送)|小時|年(?!齡|紀|輕|代|級|老|長|幼|資|度報|滿|終|底|初|金|會|鑑|息)|月(?!球|台|光|經)|日(?!本|記|常|期|間|夜|誌|光)|頁(?!面)|%|％|條(?!件|例|碼|文)|項(?!目)|款|萬|元(?!素|件|兇|首|宵|旦|朝)|億|歲(?!月)|公(?:尺|分|斤|里|克|頃)|焦耳|cm|mm|kg|km)/i;
+  const UNIT=/^\d+\s*(分(?!析|別|子|類|配|布|泌|工|局|數|離|辨|解|裂|成|開|享|段|組|散|署|隊|裝|攤|居|化|手|身|割|光|批|期|量|鐘|駐|會|屬|擔|攤|贓|權|際|發|送)|小時|年(?!齡|紀|輕|代|級|老|長|幼|資|度報|滿|終|底|初|金|會|鑑|息)|月(?!球|台|光|經)|日(?!本|記|常|期|間|夜|誌|光|前|後|籍|語|文|商|用|據|治|益|漸)|頁(?!面)|%|％|條(?!件|例|碼|文)|項(?!目)|款|萬|元(?!素|件|兇|首|宵|旦|朝)|億|歲(?!月)|公(?:尺|分|斤|里|克|頃)|焦耳|cm|mm|kg|km)/i;
   const isNote=l=>/^※|注意|不必抄題|作答|計算器|本試題|本科目|鋼筆|原子筆|鉛筆|試卷|試卡|答案卡|座號|考試時間|^等\s*別|^類\s*科|^科\s*目/.test(l);
   for(let raw of lines){
     const l=raw.trim(); if(!l||NOISE.test(l))continue;
@@ -951,7 +974,9 @@ function splitQuestions0(lines){
     if(!started)continue;
     if(isRepeatHead(l))continue;
     if(pas&&pas.open){pas.lines.push(l);continue;}
-    if(cur){const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text);
+    // 表格列（一行有兩個以上的數字或 ＊、－、± 欄位）保留換行，不併成一段
+    if(cur){const tblRow=x=>(String(x).match(/(?:^|\s)[\d.,＊－±+\-]+(?=\s|,|$)/g)||[]).length>=2;
+      const br=/^[(（]?([一二三四五六七八九十]|[A-DＡ-Ｄ]|\d{1,2})[)）]|^\d{1,2}[.．]/.test(l)||/[。？?：:）)]$/.test(cur.text)||tblRow(l)||tblRow(cur.text.slice(cur.text.lastIndexOf('\n')+1));
       // 記錄選項之後多出來的文字（可能是下一個題組的文章，題組說明寫在文章後面時要搬過去）
       if(cur.type==='測驗'){if(/[(（][A-DＡ-Ｄ][)）]/.test(l)){cur.base=null;cur.tail=null;}else if(/[(（][A-DＡ-Ｄ][)）]/.test(cur.text)){if(cur.base==null){cur.base=cur.text;cur.tail=[];}cur.tail.push(l);}}
       cur.text+=(br?'\n':(/[A-Za-z0-9,.)]$/.test(cur.text)&&/^[A-Za-z(]/.test(l)?' ':''))+l;}
