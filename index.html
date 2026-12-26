@@ -92,7 +92,7 @@ ul.rows .meta{font-size:.82rem;color:var(--muted)}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .toolbar .sp{flex:1}
 input[type=search],select{font:inherit;font-size:.9rem;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
-input[type=search]{min-width:200px}
+input[type=search]{min-width:200px}input.qsearch{flex:1 1 340px;min-width:0;max-width:560px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:var(--card);color:var(--muted);font:inherit;font-size:.88rem;padding:5px 12px;cursor:pointer}
 .seg button.on{background:var(--accent);color:#fff}
@@ -1546,7 +1546,7 @@ function vGrp(m){
   const rows=cats.map(c=>({c,...per.get(c)})).sort((a,b)=>b.n-a.n);const mx=Math.max(1,...rows.map(r=>r.n));
   const lab=c=>c.replace('犯偵・','');
   let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(g.t)+'・總覽</h2><span class="sp"></span><button class="btn sm" data-go="set" data-kind="grp" data-k="'+k+'">條列全部 '+Q.length+' 題</button><button class="btn sm" data-go="set" data-kind="grp" data-k="'+k+'" data-mode="quiz">刷題</button></div>';
-  h+='<div class="card"><div class="prow" style="flex-wrap:nowrap"><input type="search" id="gq" style="flex:1" placeholder="檢索這個類科群組的所有題目"><button class="btn primary sm" id="gqb">檢索</button></div><div class="note" style="margin-top:4px">空白分隔：新增多個關鍵詞</div></div>';
+  h+='<div class="toolbar"><input type="search" id="gq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）"><select id="gt"><option value="">全部題型</option><option value="測驗">測驗</option><option value="申論">申論</option></select></div>';
   h+='<div class="stats3"><div class="card stat"><b>'+Q.length+'</b><span>題目</span></div><div class="card stat"><b>'+mc+'</b><span>選擇題</span></div><div class="card stat"><b>'+es+'</b><span>申論題</span></div><div class="card stat"><b>'+(yrs.length?yrs[0]+'–'+yrs[yrs.length-1]:'—')+'</b><span>年度範圍（'+yrs.length+' 個年度）</span></div></div>';
   if(k==='pcat')h+='<div class="card note">📰 <a href="#" data-go="news">時事分析</a>：'+(S.mats||[]).filter(isNews).length+' 則</div>';
   h+='<div class="card"><h3 class="pg" style="margin-top:0">各類科題目分布</h3><table class="gtbl"><tr><th>類科</th><th>題數</th><th class="w40">占比</th><th>選擇</th><th>申論</th><th>最近出題</th></tr>'
@@ -1577,8 +1577,8 @@ function vGrp(m){
     if(g.base&&un)h+='<div class="card note">有 '+un+' 題沒有細分類（歸在「其他」或尚未分類）。</div>';
   }
   m.innerHTML=h;bindGo(m);
-  const go=q=>{S.route={v:'set',kind:'grp',k,mode:'list'};S.quiz=null;S.filt={q:q.trim(),y:[],s:'',t:''};render();window.scrollTo(0,0);};
-  const inp=m.querySelector('#gq');m.querySelector('#gqb').onclick=()=>{if(inp.value.trim())go(inp.value);};inp.onkeydown=e=>{if(e.key==='Enter'&&inp.value.trim())go(inp.value);};
+  const gt=m.querySelector('#gt');const go=q=>{S.route={v:'set',kind:'grp',k,mode:'list'};S.quiz=null;S.filt={q:q.trim(),y:[],s:'',t:gt?gt.value:''};render();window.scrollTo(0,0);};
+  const inp=m.querySelector('#gq');inp.addEventListener('change',()=>{if(inp.value.trim())go(inp.value);});inp.onkeydown=e=>{if(e.key==='Enter'&&inp.value.trim())go(inp.value);};gt.onchange=()=>go(inp.value);
   m.querySelectorAll('[data-gkw]').forEach(b=>b.onclick=e=>{e.preventDefault();go('"'+b.dataset.gkw+'"');});
 }
 function vSet(m){
@@ -1593,7 +1593,7 @@ function vSet(m){
   let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
   if(r.kind==='sy'||r.kind==='subj'){const [sk,sy]=r.kind==='sy'?r.k.split('|'):[r.k,null];h+=yearBar(sk,sy,r.mode==='quiz'?'quiz':'list');}
   if(r.kind==='cat'&&r.mode==='mat'){m.innerHTML=h+'<div id="body"></div>';m.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});matView($('#body'),r.k);return;}
-  h+='<div class="toolbar"><input type="search" id="fq" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option value="'+esc(s)+'"'+(s===fl.s?' selected':'')+'>'+esc(s)+(SUBJ_MARK[s]?'（'+SUBJ_MARK[s]+'）':'')+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
+  h+='<div class="toolbar"><input type="search" id="fq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option value="'+esc(s)+'"'+(s===fl.s?' selected':'')+'>'+esc(s)+(SUBJ_MARK[s]?'（'+SUBJ_MARK[s]+'）':'')+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
   const pinfo=[(fl.y.length?'年份 '+fl.y.length+' 個':'全部年份'),'匯出'].join('・');
   h+='<details class="fold" id="fold"'+(S.foldOpen?' open':'')+'><summary><span>年份篩選・匯出・說明</span><span class="note">'+esc(pinfo)+'</span></summary><div class="foldin">'+(info.sub?'<div class="note" style="margin:0 0 10px">'+esc(info.sub)+'</div>':'');
   if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
