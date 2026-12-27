@@ -7,6 +7,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxZjRlNzkiLz4KICA8Y2lyY2xlIGN4PSIyNyIgY3k9IjI3IiByPSIxNSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjEyIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iNC41Ii8+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOWZkM2ZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNMjAgMzFjMC01IDMtOC41IDctOC41czcgMy41IDcgOC41Ii8+CiAgICA8cGF0aCBkPSJNMjMuNSAzMmMwLTMuMiAxLjUtNS41IDMuNS01LjVzMy41IDIuMyAzLjUgNS41Ii8+CiAgICA8cGF0aCBkPSJNMTcgMjUuNWMyLTQgNS42LTYgMTAtNnM4IDIgMTAgNiIvPgogIDwvZz4KICA8cGF0aCBkPSJNMzggMzhsMTMgMTMiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#1f4e79">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="鑑識資料庫">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e3dfd6;--side:#efece5;
 --accent:#2f5d8a;--accent-soft:#e6eef7;--ok:#1f7a4a;--ok-soft:#e3f3ea;--bad:#b3261e;--bad-soft:#fbe7e5;
@@ -262,8 +267,12 @@ ol.rank>li:nth-child(-n+3) .rk{background:var(--bad-soft);color:var(--bad)}
 ul.optl.show li.mywrong{color:var(--bad)}
 @media (max-width:600px){.hrow .hb,.hrow .hd{padding-left:0}}
 .pvbox{max-width:1040px;height:calc(100vh - 32px);padding:14px}
+.pvbox.pvfull{max-width:none;width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}.mask.pvfullmask{padding:0}
+.pvzoom{display:inline-flex;gap:2px}@media (max-width:600px){.fst{display:none}}.pvpct{min-width:56px}
+@media (max-width:600px){.pvhead{flex-wrap:wrap}.pvname{width:100%}.pvhead .sp{display:none}}
 .pvhead{display:flex;align-items:center;gap:6px}.pvhead .sp{flex:1}.pvname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pvbody{flex:1;overflow:auto;background:#e9e7e2;border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.pvbody{flex:1;overflow:auto;background:#e9e7e2;border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:safe center;gap:10px}
+.pvpage,.pvimg{flex:none}
 .pvpage{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);max-width:100%}
 .pvdoc{background:#fff;color:#222;padding:28px 32px;max-width:820px;width:100%;line-height:1.7}.pvdoc img{max-width:100%}.pvdoc table{border-collapse:collapse}.pvdoc td,.pvdoc th{border:1px solid #bbb;padding:4px 6px}
 .pvimg{max-width:100%;background:#fff}.pvtxt{background:#fff;padding:16px;white-space:pre-wrap;width:100%;margin:0;font-size:.9rem}
@@ -301,6 +310,7 @@ ul.optl.show li.mywrong{color:var(--bad)}
     <button class="btn sm" id="tog" aria-label="收合或展開目錄">☰ 目錄</button>
     <button class="btn sm hidden" id="back" aria-label="返回上一頁" title="返回上一頁（也可用瀏覽器的返回鍵）" disabled>← 返回</button>
     <h1>鑑識特考資料庫</h1>
+    <button class="btn sm hidden" id="fsbtn" title="全螢幕檢視" aria-label="全螢幕檢視">⛶<span class="fst"> 全螢幕</span></button>
     <div class="acct hidden" id="acct"><button class="btn sm acct-btn" id="acctBtn" aria-expanded="false">帳號 ▾</button><div class="acct-menu hidden" id="who"></div></div>
   </div>
   <div class="wrap" id="main"></div>
@@ -1556,7 +1566,7 @@ function vGrp(m){
   h+='<div class="toolbar"><input type="search" id="gq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）"><select id="gt"><option value="">全部題型</option><option value="測驗">測驗</option><option value="申論">申論</option></select></div>';
   h+='<div class="stats3"><div class="card stat"><b>'+Q.length+'</b><span>題目</span></div><div class="card stat"><b>'+mc+'</b><span>選擇題</span></div><div class="card stat"><b>'+es+'</b><span>申論題</span></div><div class="card stat"><b>'+(yrs.length?yrs[0]+'–'+yrs[yrs.length-1]:'—')+'</b><span>年度範圍（'+yrs.length+' 個年度）</span></div></div>';
   if(k==='pcat')h+='<div class="card note">📰 <a href="#" data-go="news">時事分析</a>：'+(S.mats||[]).filter(isNews).length+' 則　📋 <a href="#" data-go="sop">作業程序</a>：'+(S.mats||[]).filter(isSop).length+' 份</div>';
-  h+='<div class="card"><h3 class="pg" style="margin-top:0">各類科題目分布</h3><table class="gtbl"><tr><th>類科</th><th>題數</th><th class="w40">占比</th><th>選擇</th><th>申論</th><th>最近出題</th></tr>'
+  if(k!=='gcat')h+='<div class="card"><h3 class="pg" style="margin-top:0">各類科題目分布</h3><table class="gtbl"><tr><th>類科</th><th>題數</th><th class="w40">占比</th><th>選擇</th><th>申論</th><th>最近出題</th></tr>'
     +rows.map(r=>'<tr class="'+(r.n?'':'dim')+'"><td><a href="#" data-go="set" data-kind="cat" data-k="'+esc(r.c)+'">'+esc(lab(r.c))+'</a></td><td class="num">'+r.n+'</td><td><div class="gbar"><i style="width:'+(r.n/mx*100).toFixed(1)+'%"></i></div><span class="note">'+(Q.length?(r.n/Q.length*100).toFixed(1):0)+'%</span></td><td class="num">'+r.mc+'</td><td class="num">'+r.es+'</td><td class="num">'+(r.last?r.last+' 年':'—')+'</td></tr>').join('')+'</table>'
     +'<div class="note">'+(multi?'有 '+multi+' 題同時屬於多個類科，因此各類科題數加總會大於總題數。':'')+'</div></div>';
   if(g.an&&Q.length){
@@ -1855,31 +1865,61 @@ async function previewShared(f){
   const name=f.name||'附件',ext=(name.split('.').pop()||'').toLowerCase();
   const old=$('#pvdlg');if(old)old.remove();
   const d=document.createElement('div');d.id='pvdlg';d.className='mask';
-  d.innerHTML='<div class="dlg pvbox" role="dialog" aria-modal="true" aria-label="預覽 '+esc(name)+'"><div class="pvhead"><b class="pvname">'+esc(name)+'</b><span class="sp"></span><button class="btn sm" data-pvdl>下載</button><button class="btn sm" data-pvx>關閉</button></div><div class="pvbody"><div class="note">讀取中…</div></div></div>';
-  document.body.appendChild(d);let blob=null,urls=[],alive=true;
-  const done=()=>{alive=false;d.remove();urls.forEach(u=>URL.revokeObjectURL(u));document.removeEventListener('keydown',key);};
-  const key=e=>{if(e.key==='Escape')done();};document.addEventListener('keydown',key);
-  d.onclick=e=>{if(e.target===d||e.target.closest('[data-pvx]'))done();else if(e.target.closest('[data-pvdl]')&&blob)saveBlob(name,blob);};
-  const body=d.querySelector('.pvbody');
+  d.innerHTML='<div class="dlg pvbox" role="dialog" aria-modal="true" aria-label="預覽 '+esc(name)+'"><div class="pvhead"><b class="pvname">'+esc(name)+'</b><span class="sp"></span>'
+   +'<span class="pvzoom"><button class="btn sm" data-pvz="-" aria-label="縮小" title="縮小（-）">－</button><button class="btn sm pvpct" data-pvz="fit" title="符合寬度（0）">100%</button><button class="btn sm" data-pvz="+" aria-label="放大" title="放大（+）">＋</button></span>'
+   +'<button class="btn sm" data-pvfs title="全螢幕檢視（F）">⛶ 全螢幕</button><button class="btn sm" data-pvdl>下載</button><button class="btn sm" data-pvx>關閉</button></div><div class="pvbody"><div class="note">讀取中…</div></div></div>';
+  document.body.appendChild(d);let blob=null,urls=[],alive=true,zoom=1,pdf=null,tok=0,content=null;
+  const box=d.querySelector('.pvbox'),body=d.querySelector('.pvbody'),pct=d.querySelector('.pvpct'),fsb=d.querySelector('[data-pvfs]');
+  const isFs=()=>box.classList.contains('pvfull');
+  const setFs=on=>{box.classList.toggle('pvfull',on);d.classList.toggle('pvfullmask',on);fsb.textContent=on?'⤢ 結束全螢幕':'⛶ 全螢幕';
+    try{if(on&&!fsEl()&&fsReq(box));else if(!on&&fsEl())fsExit();}catch(e){}setTimeout(()=>apply(true),60);};
+  const onFsChange=()=>{if(!fsEl()&&isFs())setFs(false);};
+  document.addEventListener('fullscreenchange',onFsChange);document.addEventListener('webkitfullscreenchange',onFsChange);
+  const done=()=>{alive=false;tok++;if(fsEl())try{fsExit();}catch(e){}d.remove();urls.forEach(u=>URL.revokeObjectURL(u));document.removeEventListener('keydown',key);document.removeEventListener('fullscreenchange',onFsChange);document.removeEventListener('webkitfullscreenchange',onFsChange);};
+  const Z=[.5,.67,.8,.9,1,1.1,1.25,1.5,1.75,2,2.5,3];
+  const step=dir=>{let i=Z.findIndex(z=>z>=zoom-1e-6);if(i<0)i=Z.length-1;if(dir>0)i=Z[i]>zoom+1e-6?i:Math.min(i+1,Z.length-1);else i=Math.max(i-1,0);zoom=Z[i];apply();};
+  async function renderPdf(){const my=++tok;const W=Math.max(200,(body.clientWidth||800)-24);const dpr=Math.min(window.devicePixelRatio||1,2);
+    const keep=body.scrollTop/(body.scrollHeight||1);body.innerHTML='<div class="note">共 '+pdf.numPages+' 頁</div>';
+    for(let n=1;n<=pdf.numPages;n++){if(my!==tok||!alive)return;const pg=await pdf.getPage(n);const v0=pg.getViewport({scale:1});const sc=(isFs()?Math.min(W,1600):Math.min(W,1000))/v0.width*zoom;const vp=pg.getViewport({scale:sc*dpr});
+      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.className='pvpage';body.appendChild(c);
+      if(n===1||n===pdf.numPages)body.scrollTop=keep*body.scrollHeight;
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}}
+  function apply(resize){pct.textContent=Math.round(zoom*100)+'%';
+    if(pdf){renderPdf();return;}
+    if(content&&!resize){if(content.tagName==='IMG'){content.style.maxWidth=zoom===1?'100%':'none';content.style.width=zoom===1?'':(content.naturalWidth*zoom)+'px';}else content.style.zoom=zoom;}}
+  const key=e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(e.key==='Escape'){if(isFs())setFs(false);else done();}else if(e.key==='+'||e.key==='='){e.preventDefault();step(1);}else if(e.key==='-'){e.preventDefault();step(-1);}else if(e.key==='0'){zoom=1;apply();}else if(e.key==='f'||e.key==='F')setFs(!isFs());};
+  document.addEventListener('keydown',key);
+  body.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();step(e.deltaY<0?1:-1);},{passive:false});
+  d.onclick=e=>{const z=e.target.closest('[data-pvz]');
+    if(z){const v=z.dataset.pvz;if(v==='fit'){zoom=1;apply();}else step(v==='+'?1:-1);return;}
+    if(e.target.closest('[data-pvfs]')){setFs(!isFs());return;}
+    if(e.target===d||e.target.closest('[data-pvx]'))done();else if(e.target.closest('[data-pvdl]')&&blob)saveBlob(name,blob);};
   try{
     const {data,error}=await SB.storage.from('shared').download(f.path);if(error)throw error;blob=data;
     if(ext==='pdf'){
-      const base=await pdfAssets();const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;body.innerHTML='<div class="note">共 '+pdf.numPages+' 頁</div>';
-      const W=Math.min(body.clientWidth||800,1000)-4;
-      for(let n=1;n<=pdf.numPages&&alive;n++){const pg=await pdf.getPage(n);const v0=pg.getViewport({scale:1});const sc=W/v0.width,dpr=Math.min(window.devicePixelRatio||1,2);const vp=pg.getViewport({scale:sc*dpr});
-        const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.className='pvpage';body.appendChild(c);
-        await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}
+      const base=await pdfAssets();pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/'}).promise;
+      await renderPdf();
     }else if(ext==='docx'){
       const r=await mammoth.convertToHtml({arrayBuffer:await blob.arrayBuffer()},{convertImage:mammoth.images.imgElement(im=>im.read('base64').then(b=>({src:'data:'+im.contentType+';base64,'+b})))});
       const div=document.createElement('div');div.className='pvdoc';div.innerHTML=r.value;div.querySelectorAll('script,iframe,object,embed').forEach(x=>x.remove());div.querySelectorAll('*').forEach(x=>[...x.attributes].forEach(a=>{if(/^on/i.test(a.name)||(a.name==='href'&&/^\s*javascript:/i.test(a.value)))x.removeAttribute(a.name);}));
-      body.innerHTML='';body.appendChild(div);
+      body.innerHTML='';body.appendChild(div);content=div;
     }else if(/^(png|jpe?g|gif|webp|bmp|svg)$/.test(ext)){
-      const u=URL.createObjectURL(ext==='svg'?new Blob([blob],{type:'image/svg+xml'}):blob);urls.push(u);body.innerHTML='<img class="pvimg" alt="'+esc(name)+'" src="'+u+'">';
+      const u=URL.createObjectURL(ext==='svg'?new Blob([blob],{type:'image/svg+xml'}):blob);urls.push(u);body.innerHTML='<img class="pvimg" alt="'+esc(name)+'" src="'+u+'">';content=body.querySelector('img');
     }else if(/^(txt|md|csv|json)$/.test(ext)){
-      body.innerHTML='<pre class="pvtxt">'+esc(await blob.text())+'</pre>';
-    }else body.innerHTML='<div class="note">這種檔案（.'+esc(ext)+'）無法線上預覽，請按「下載」開啟。可預覽：PDF、Word（.docx）、圖片、文字檔。</div>';
+      body.innerHTML='<pre class="pvtxt">'+esc(await blob.text())+'</pre>';content=body.querySelector('pre');
+    }else{body.innerHTML='<div class="note">這種檔案（.'+esc(ext)+'）無法線上預覽，請按「下載」開啟。可預覽：PDF、Word（.docx）、圖片、文字檔。</div>';d.querySelector('.pvzoom').classList.add('hidden');}
   }catch(e){body.innerHTML='<div class="note">預覽失敗：'+esc(e.message||String(e))+'</div>';}
 }
+/* 全螢幕：支援的瀏覽器用 Fullscreen API（iPhone Safari 不支援，改用「加入主畫面」） */
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsReq=el=>(el.requestFullscreen||el.webkitRequestFullscreen||(()=>{})).call(el);
+const fsExit=()=>(document.exitFullscreen||document.webkitExitFullscreen||(()=>{})).call(document);
+const fsOK=()=>!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
+const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+(function(){const b=document.getElementById('fsbtn');if(!b||!fsOK()||isStandalone())return;b.classList.remove('hidden');
+  const upd=()=>{const on=fsEl()===document.documentElement;b.innerHTML=on?'⤢<span class="fst"> 結束全螢幕</span>':'⛶<span class="fst"> 全螢幕</span>';};
+  b.onclick=()=>{try{if(fsEl())fsExit();else fsReq(document.documentElement);}catch(e){toast('此瀏覽器不支援全螢幕');}};
+  document.addEventListener('fullscreenchange',upd);document.addEventListener('webkitfullscreenchange',upd);})();
 /* 申論題提交：彈出視窗選擇具名或匿名 */
 function submitDialog(q,body,c){
   const old=$('#sdlg');if(old)old.remove();
