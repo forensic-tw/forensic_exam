@@ -2082,7 +2082,7 @@ function vTagSec(m,tk){
   if(F.tag)list=list.filter(x=>x.tags.includes(F.tag));
   if(F.q){const k=F.q.toLowerCase();list=list.filter(x=>[x.title,x.body,(x.analysis&&x.analysis.laws||[]).join(' '),x.files.map(f=>f.name).join(' ')].join(' ').toLowerCase().includes(k));}
   list=list.sort((a,b)=>(newsDate(b)||b.created_at).localeCompare(newsDate(a)||a.created_at));
-  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+T.sec+'</h2><span class="note">'+all+' '+T.unit+'</span></div><div class="note" style="margin:-4px 0 10px">'+(sop?'上傳各種警察作業程序（SOP）；系統會讀取附件內容，建議情境類科並找出相關法規與考古題，標籤可自行調整。':'上傳新聞稿、函釋等最新資料；系統會讀取附件內容，建議情境類科並找出相關法規與考古題，標籤可自行調整。')+'</div>';
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+T.sec+'</h2><span class="note">'+all+' '+T.unit+'</span></div><div class="note" style="margin:-4px 0 10px">'+(sop?'上傳各種警察作業程序（SOP）':'上傳新聞稿、函釋等最新資料；系統會讀取附件內容，建議情境類科並找出相關法規與考古題，標籤可自行調整。')+'</div>';
   if(!S.postsOK){m.innerHTML=h+'<div class="card note">補充資料功能尚未啟用。</div>';return;}
   if(!S.matV8)h+='<div class="card note">尚未啟用多附件與標籤：請管理者在 Supabase 執行 update_v8_欄目與時事.sql。</div>';
   if(ME.is_admin&&!sop)h+='<details class="card note"><summary>法規清單：'+(S.lawInfo?'已匯入 '+S.lawInfo.n+' 部法規'+(S.lawInfo.date?'（資料日期 '+esc(S.lawInfo.date)+'）':''):'目前使用內建常用法規 '+LAWS_BUILTIN.length+' 部')+'</summary><div style="margin-top:6px">「相關法規」以法規名稱清單比對。可到全國法規資料庫的「開放資料」下載中文法規 JSON（ChLaw.json 法律、ChOrder.json 命令，zip 檔也可以），在此匯入完整清單，全站共用。<div class="prow"><label class="btn sm">匯入法規清單<input type="file" id="lawf" accept=".json,.zip" multiple hidden></label><span id="lawmsg"></span></div></div></details>';
