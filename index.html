@@ -99,12 +99,16 @@ aside .sub{padding-left:14px}
 .hstat{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;color:inherit;text-decoration:none;box-shadow:var(--shadow)}
 .hstat b{font-size:1.35rem;font-weight:600}.hstat:hover{border-color:var(--accent)}
 .hcont{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.htiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:12px}
-.htile2{display:flex;flex-direction:column;align-items:center;gap:4px;padding:20px 10px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);cursor:pointer;font:inherit;color:inherit}
-.htile2 .ic{width:30px;height:30px;color:var(--accent);stroke-width:1.5;margin-bottom:4px}
-.htile2 .htn{font-weight:600}.htile2:hover,.htile2.on{border-color:var(--accent);background:var(--accent-soft)}
+.htiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.htile2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:14px 8px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);cursor:pointer;font:inherit;color:inherit}
+.htile2 .ic{width:26px;height:26px;color:var(--accent);stroke-width:1.5;margin-bottom:4px}
+.htile2 .htn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.htile2:hover,.htile2.on{border-color:var(--accent);background:var(--accent-soft)}
 .hpanel{margin-top:-2px}.hchip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 @media (max-width:600px){.hstats{gap:8px}.hstat{padding:10px}.hstat b{font-size:1.1rem}.htiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.wsearch{margin-left:auto;width:min(340px,100%)}.wsearch input{width:100%}
+@media (max-width:700px){.wsearch{width:100%}}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
 .hth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -1554,7 +1558,7 @@ function homeTop(){
   return h;}
 function homeTiles(g,cc){
   const gq=k=>grpQs(k).length,op=S.homeOpen||'';
-  const T=[['subj','books','科目',g.size+' 個科目',''],['fcat','micro','鑑識類科',gq('fcat')+' 題','grp'],['pcat','shield','警察情境・警察法規',gq('pcat')+' 題','grp'],['ccat','search','犯罪偵查',gq('ccat')+' 題','grp'],['gcat','book','一般科目',gq('gcat')+' 題','grp'],['prac','pencil','練習與統計','錯題 '+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length,'']];
+  const T=[['subj','books','科目',g.size+' 個科目',''],['fcat','micro','鑑識類科',gq('fcat')+' 題','grp'],['pcat','shield','警察情境',gq('pcat')+' 題','grp'],['ccat','search','犯罪偵查',gq('ccat')+' 題','grp'],['gcat','book','一般科目',gq('gcat')+' 題','grp'],['prac','pencil','練習與統計','錯題 '+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length,'']];
   if(ME.is_admin)T.push(['admin','tool','管理','待分類 '+manualList().length,'']);
   let x='<div class="htiles">'+T.map(([k,icn,t,sub,go])=>'<button class="htile2'+(op===k?' on':'')+'" '+(go?'data-go="grp" data-k="'+k+'"':'data-hopen="'+k+'" aria-expanded="'+(op===k)+'"')+'>'+ic(icn)+'<span class="htn">'+esc(t)+'</span><span class="note">'+esc(sub)+'</span></button>').join('')+'</div>';
   const chip=(t,n,attrs)=>'<button class="hchip'+(n===0?' dim':'')+'" '+attrs+'><span>'+esc(t)+'</span>'+(n!=null?'<span class="c">'+n+'</span>':'')+'</button>';
@@ -1566,7 +1570,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.1.0',d:'2026-12-29',t:'首頁改為作答概況、繼續上次練習與圖示磚；全站符號改為線條圖示；錯題本可依科目或類科篩選；作答統計與作答紀錄說明文字精簡。'};
+const CHANGELOG={v:'1.1.1',d:'2026-12-29',t:'錯題本版面精簡，搜尋欄移到篩選列右側；首頁圖示磚改為四個一排。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -1637,10 +1641,12 @@ function setInfo(){
   else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯的選擇題；答對後會自動移出。';}
   return {list:list.sort(qsByYear),title,sub};
 }
-function wrongBar(all,WF){
+function wrongBar(all,WF,search){
   const cnt=new Map();for(const q of all){const ks=WF.by==='subj'?[q.subject]:CLS.get(q.qid).cats.filter(c=>ALL_CATS.includes(c));for(const k of ks)cnt.set(k,(cnt.get(k)||0)+1);}
   const keys=[...cnt.keys()].sort((a,b)=>cnt.get(b)-cnt.get(a));if(WF.k&&!cnt.has(WF.k))WF.k='';
-  return '<div class="card wbar"><div class="seg"><button data-wby="subj" class="'+(WF.by==='subj'?'on':'')+'">依科目</button><button data-wby="cat" class="'+(WF.by==='cat'?'on':'')+'">依類科</button></div><div class="hchips" style="margin-top:8px"><button class="hchip'+(WF.k?'':' on')+'" data-wk="">全部<span class="c">'+all.length+'</span></button>'+keys.map(k=>'<button class="hchip'+(WF.k===k?' on':'')+'" data-wk="'+esc(k)+'">'+esc(k)+'<span class="c">'+cnt.get(k)+'</span></button>').join('')+'</div></div>';}
+  return '<div class="wbar"><div class="seg"><button data-wby="subj" class="'+(WF.by==='subj'?'on':'')+'">依科目</button><button data-wby="cat" class="'+(WF.by==='cat'?'on':'')+'">依類科</button></div>'
+   +'<div class="wchips">'+(keys.length?'<button class="hchip'+(WF.k?'':' on')+'" data-wk="">全部<span class="c">'+all.length+'</span></button>'+keys.map(k=>'<button class="hchip'+(WF.k===k?' on':'')+'" data-wk="'+esc(k)+'">'+esc(k)+'<span class="c">'+cnt.get(k)+'</span></button>').join(''):'<span class="note">目前沒有錯題</span>')+'</div>'
+   +'<div class="wsearch">'+search+'</div></div>';}
 function vGrp(m){
   const k=S.route.k,g=grpDef(k);if(!g){S.route={v:'home'};render();return;}
   const Q=grpQs(k),cats=g.cats,set=new Set(cats);
@@ -1698,9 +1704,9 @@ function vSet(m){
   let list=info.list.filter(q=>qMatch(q,terms)&&(!fl.y.length||fl.y.includes(String(q.year)))&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t)&&(r.kind!=='wrong'||!WF.k||(WF.by==='subj'?q.subject===WF.k:CLS.get(q.qid).cats.includes(WF.k))));
   let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
   if(r.kind==='sy'||r.kind==='subj'){const [sk,sy]=r.kind==='sy'?r.k.split('|'):[r.k,null];h+=yearBar(sk,sy,r.mode==='quiz'?'quiz':'list');}
-  if(r.kind==='wrong')h+=wrongBar(info.list,WF);
   if(r.kind==='cat'&&r.mode==='mat'){m.innerHTML=h+'<div id="body"></div>';m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});matView($('#body'),r.k);return;}
-  h+='<div class="toolbar"><input type="search" id="fq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option value="'+esc(s)+'"'+(s===fl.s?' selected':'')+'>'+esc(s)+(SUBJ_MARK[s]?'（'+SUBJ_MARK[s]+'）':'')+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
+  if(r.kind==='wrong')h+=wrongBar(info.list,WF,'<input type="search" id="fq" class="qsearch" placeholder="搜尋錯題（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">');
+  else h+='<div class="toolbar"><input type="search" id="fq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option value="'+esc(s)+'"'+(s===fl.s?' selected':'')+'>'+esc(s)+(SUBJ_MARK[s]?'（'+SUBJ_MARK[s]+'）':'')+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
   const pinfo=[(fl.y.length?'年份 '+fl.y.length+' 個':'全部年份'),'匯出'].join('・');
   h+='<details class="fold" id="fold"'+(S.foldOpen?' open':'')+'><summary><span>年份篩選・匯出・說明</span><span class="note">'+esc(pinfo)+'</span></summary><div class="foldin">'+(info.sub?'<div class="note" style="margin:0 0 10px">'+esc(info.sub)+'</div>':'');
   if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
@@ -1710,7 +1716,7 @@ function vSet(m){
   m.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{S.wf.k=b.dataset.wk;S.quiz=null;render();});
   {const yb=m.querySelector('.ybar');if(yb){bindGo(yb);const on=yb.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}}
   m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
-  const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft').value;fl.y=[...m.querySelectorAll('.yck input:checked')].map(x=>x.value);S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
+  const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft')?$('#ft').value:'';fl.y=[...m.querySelectorAll('.yck input:checked')].map(x=>x.value);S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
   $('#fq').addEventListener('change',()=>upd(true));$('#fq').addEventListener('keydown',e=>{if(e.key==='Enter')upd(true);});
   ['#fs','#ft'].forEach(s=>{const el=$(s);if(el)el.onchange=()=>upd();});
   m.querySelectorAll('.yck input').forEach(c=>c.onchange=()=>upd());
