@@ -107,7 +107,7 @@ aside .sub{padding-left:14px}
 @media (max-width:600px){.hstats{gap:8px}.hstat{padding:10px}.hstat b{font-size:1.1rem}.htiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .wchips{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
-.wsearch{margin-left:auto;width:min(340px,100%)}.wsearch input{width:100%}
+.wbar .wq{flex:1;min-width:200px}
 @media (max-width:700px){.wsearch{width:100%}}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
@@ -1492,7 +1492,7 @@ function renderSide(){
   const ciBtn=n=>catBtn(n).replace('<span>'+esc(n)+'</span>','<span>'+esc(n==='犯罪偵查'?'全部犯罪偵查題目':n.replace('犯偵・',''))+'</span>');
   h+=sec('ccat','犯罪偵查類科',CI_CATS.map(ciBtn).join(''),CI_CATS.length);
   const gc=GEN_CATS.filter(c=>c!=='犯罪偵查');h+=sec('gcat','一般科目類科',gc.map(catBtn).join(''),gc.length);
-  x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span><span class="c">'+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length+'</span></button>';
+  x='<button class="nav-a'+(r.v==='set'&&r.kind==='wrong'?' on':'')+'" data-go="set" data-kind="wrong"><span>錯題本</span></button>';
   x+='<button class="nav-a'+on('hist')+'" data-go="hist"><span>我的作答紀錄</span><span class="c">'+((S.myHist||[]).length+S.sas.filter(y=>S.mine&&S.mine.has(y.id)).length)+'</span></button>';
   x+='<button class="nav-a'+on('mine')+'" data-go="mine">我的作答統計</button>';
   h+=sec('prac','練習與統計',x);
@@ -1552,12 +1552,12 @@ function lastPrac(){try{const v=JSON.parse(localStorage.getItem('lastPrac:'+ME.i
 function homeTop(){
   const H=firstAtts(),ok=H.filter(x=>x.ok).length,done=Object.keys(S.prac.res).length,wr=Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length;
   const lp=lastPrac(),q=lp&&qById(lp.qid);
-  let h='<div class="hstats"><a class="hstat" href="#" data-go="hist"><span class="note">我已作答</span><b>'+done+' 題</b></a><a class="hstat" href="#" data-go="mine"><span class="note">正確率</span><b>'+(H.length?Math.round(ok/H.length*100)+'%':'—')+'</b></a><a class="hstat" href="#" data-go="set" data-kind="wrong"><span class="note">錯題本</span><b>'+wr+' 題</b></a></div>';
+  let h='<div class="hstats"><a class="hstat" href="#" data-go="hist"><span class="note">我已作答</span><b>'+done+' 題</b></a><a class="hstat" href="#" data-go="mine"><span class="note">正確率</span><b>'+(H.length?Math.round(ok/H.length*100)+'%':'—')+'</b></a><a class="hstat" href="#" data-go="set" data-kind="wrong"><span class="note">錯題本</span><b>查看 →</b></a></div>';
   h+='<div class="card hcont"><div><div><b>繼續上次練習</b></div><div class="note">'+(q?esc(lp.title||(q.subject+'・'+(q.year?q.year+' 年':'')))+'・第 '+esc(String(q.no))+' 題':'還沒有練習紀錄，從下方選一個類科開始吧')+'</div></div>'+(q?'<button class="btn primary sm" id="hcont">繼續 '+ic('play')+'</button>':'')+'</div>';
   return h;}
 function homeTiles(g,cc){
   const gq=k=>grpQs(k).length,op=S.homeOpen||'';
-  const T=[['subj','books','科目',g.size+' 個科目','subjects'],['fcat','micro','鑑識類科',gq('fcat')+' 題','grp'],['pcat','shield','警察情境',gq('pcat')+' 題','grp'],['ccat','search','犯罪偵查',gq('ccat')+' 題','grp'],['gcat','book','一般科目',gq('gcat')+' 題','grp'],['prac','pencil','練習與統計','錯題 '+Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length,'']];
+  const T=[['subj','books','科目',g.size+' 個科目','subjects'],['fcat','micro','鑑識類科',gq('fcat')+' 題','grp'],['pcat','shield','警察情境',gq('pcat')+' 題','grp'],['ccat','search','犯罪偵查',gq('ccat')+' 題','grp'],['gcat','book','一般科目',gq('gcat')+' 題','grp'],['prac','pencil','練習與統計','紀錄・統計・錯題','']];
   if(ME.is_admin)T.push(['admin','tool','管理','待分類 '+manualList().length,'']);
   let x='<div class="htiles">'+T.map(([k,icn,t,sub,go])=>'<button class="htile2'+(op===k?' on':'')+'" '+(go==='subjects'?'data-go="subjects"':go?'data-go="grp" data-k="'+k+'"':'data-hopen="'+k+'" aria-expanded="'+(op===k)+'"')+'>'+ic(icn)+'<span class="htn">'+esc(t)+'</span><span class="note">'+esc(sub)+'</span></button>').join('')+'</div>';
   const chip=(t,n,attrs)=>'<button class="hchip'+(n===0?' dim':'')+'" '+attrs+'><span>'+esc(t)+'</span>'+(n!=null?'<span class="c">'+n+'</span>':'')+'</button>';
@@ -1568,7 +1568,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.2.2',d:'2026-12-29',t:'作答紀錄版面精簡為一列篩選，同一題只保留最近一次作答；移除匿名統計項目，改在作答紀錄與錯題本的題目中顯示總體錯誤率。'};
+const CHANGELOG={v:'1.2.4',d:'2026-12-30',t:'錯題本有錯題時也不顯示錯題數量（含匯出列與刷題進度）。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -1636,15 +1636,16 @@ function setInfo(){
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='hard'){const ids=hardList().map(x=>x.qid);list=S.questions.filter(q=>ids.includes(q.qid));title='最常答錯的題目';sub='至少 3 次作答、依答錯率排序（匿名統計）。';const o=new Map(ids.map((id,i)=>[id,i]));return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
   else if(r.kind==='ids'){const o=new Map((r.ids||[]).map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=r.title||'我的作答紀錄';sub=r.sub||'';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
-  else if(r.kind==='wrong'){list=S.questions.filter(q=>S.prac.wrong[q.qid]);title='錯題本';sub='刷題時答錯的選擇題；答對後會自動移出。';}
+  else if(r.kind==='wrong'){const t=new Map();for(const a of S.myHist||[])if(!a.ok&&(a.t||'')>=(t.get(a.qid)||''))t.set(a.qid,a.t||'');list=S.questions.filter(q=>S.prac.wrong[q.qid]);return {list:list.sort((a,b)=>(t.get(b.qid)||'').localeCompare(t.get(a.qid)||'')||qsByYear(a,b)),title:'錯題本',sub:'刷題時答錯的選擇題，依答錯時間由新到舊排列；答對後會自動移出。'};}
   return {list:list.sort(qsByYear),title,sub};
 }
-function wrongBar(all,WF,search){
-  const cnt=new Map();for(const q of all){const ks=WF.by==='subj'?[q.subject]:CLS.get(q.qid).cats.filter(c=>ALL_CATS.includes(c));for(const k of ks)cnt.set(k,(cnt.get(k)||0)+1);}
-  const keys=[...cnt.keys()].sort((a,b)=>cnt.get(b)-cnt.get(a));if(WF.k&&!cnt.has(WF.k))WF.k='';
-  return '<div class="wbar"><div class="seg"><button data-wby="subj" class="'+(WF.by==='subj'?'on':'')+'">依科目</button><button data-wby="cat" class="'+(WF.by==='cat'?'on':'')+'">依類科</button></div>'
-   +'<div class="wchips">'+(keys.length?'<button class="hchip'+(WF.k?'':' on')+'" data-wk="">全部<span class="c">'+all.length+'</span></button>'+keys.map(k=>'<button class="hchip'+(WF.k===k?' on':'')+'" data-wk="'+esc(k)+'">'+esc(k)+'<span class="c">'+cnt.get(k)+'</span></button>').join(''):'<span class="note">目前沒有錯題</span>')+'</div>'
-   +'<div class="wsearch">'+search+'</div></div>';}
+function scBar(all,F,search,extra){
+  const subs=[...new Set(all.map(q=>q.subject))].sort((a,b)=>SUBJ_NAMES.indexOf(a)-SUBJ_NAMES.indexOf(b));
+  const cs=new Set();for(const q of all)for(const c of CLS.get(q.qid).cats)if(ALL_CATS.includes(c))cs.add(c);const cats=ALL_CATS.filter(c=>cs.has(c));
+  if(F.s&&!subs.includes(F.s))F.s='';if(F.c&&!cs.has(F.c))F.c='';
+  return '<div class="wbar">'+(search||'')+'<select id="scs" aria-label="科目"><option value="">全部科目</option>'+subs.map(x=>'<option'+(x===F.s?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><select id="scc" aria-label="類科"><option value="">全部類科</option>'+cats.map(x=>'<option'+(x===F.c?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+(extra||'')+'</div>';}
+const scOk=(q,F)=>(!F.s||q.subject===F.s)&&(!F.c||CLS.get(q.qid).cats.includes(F.c));
+function bindSc(m,F){const a=m.querySelector('#scs'),b=m.querySelector('#scc');if(a)a.onchange=()=>{F.s=a.value;S.quiz=null;render();};if(b)b.onchange=()=>{F.c=b.value;S.quiz=null;render();};}
 /* 科目列表頁 */
 function rowsHTML(items){return '<ul class="rows">'+items.map(x=>'<li><div class="nm"><a href="#" '+x.go+'>'+esc(x.t)+'</a>'+(x.mark||'')+'<div class="meta">'+x.meta+'</div></div>'+(x.n?'<button class="btn sm" '+x.quiz+'>刷題</button>':'')+'</li>').join('')+'</ul>';}
 function vSubjects(m){const g=subjGroups();let tot=0;
@@ -1705,20 +1706,19 @@ function vSet(m){
   const subs=[...new Set(info.list.map(q=>q.subject))];
   fl.y=fl.y.filter(y=>yrs.includes(+y));
   const terms=qTerms(fl.q);
-  const WF=S.wf||(S.wf={by:'subj',k:''});
-  let list=info.list.filter(q=>qMatch(q,terms)&&(!fl.y.length||fl.y.includes(String(q.year)))&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t)&&(r.kind!=='wrong'||!WF.k||(WF.by==='subj'?q.subject===WF.k:CLS.get(q.qid).cats.includes(WF.k))));
-  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2><span class="note">'+list.length+' 題</span><span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
+  const WF=S.wf&&'c' in S.wf?S.wf:(S.wf={s:'',c:''});
+  let list=info.list.filter(q=>qMatch(q,terms)&&(!fl.y.length||fl.y.includes(String(q.year)))&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t)&&(r.kind!=='wrong'||scOk(q,WF)));
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2>'+(r.kind==='wrong'?'':'<span class="note">'+list.length+' 題</span>')+'<span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
   if(r.kind==='sy'||r.kind==='subj'){const [sk,sy]=r.kind==='sy'?r.k.split('|'):[r.k,null];h+=yearBar(sk,sy,r.mode==='quiz'?'quiz':'list');}
   if(r.kind==='cat'&&r.mode==='mat'){m.innerHTML=h+'<div id="body"></div>';m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});matView($('#body'),r.k);return;}
-  if(r.kind==='wrong')h+=wrongBar(info.list,WF,'<input type="search" id="fq" class="qsearch" placeholder="搜尋錯題（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">');
+  if(r.kind==='wrong')h+=scBar(info.list,WF,'<input type="search" id="fq" class="qsearch wq" placeholder="搜尋錯題（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">');
   else h+='<div class="toolbar"><input type="search" id="fq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option value="'+esc(s)+'"'+(s===fl.s?' selected':'')+'>'+esc(s)+(SUBJ_MARK[s]?'（'+SUBJ_MARK[s]+'）':'')+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
   const pinfo=[(fl.y.length?'年份 '+fl.y.length+' 個':'全部年份'),'匯出'].join('・');
   h+='<details class="fold" id="fold"'+(S.foldOpen?' open':'')+'><summary><span>年份篩選・匯出・說明</span><span class="note">'+esc(pinfo)+'</span></summary><div class="foldin">'+(info.sub?'<div class="note" style="margin:0 0 10px">'+esc(info.sub)+'</div>':'');
   if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
-  h+='<div class="expbar"><span class="lbl">匯出目前 '+list.length+' 題</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><span class="note">按下後可選擇匯出題目或答案</span></div></div></details>';
+  h+='<div class="expbar"><span class="lbl">'+(r.kind==='wrong'?'匯出目前題目':'匯出目前 '+list.length+' 題')+'</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><span class="note">按下後可選擇匯出題目或答案</span></div></div></details>';
   m.innerHTML=h+'<div id="body"></div>';
-  m.querySelectorAll('[data-wby]').forEach(b=>b.onclick=()=>{S.wf={by:b.dataset.wby,k:''};S.quiz=null;render();});
-  m.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{S.wf.k=b.dataset.wk;S.quiz=null;render();});
+  if(r.kind==='wrong')bindSc(m,WF);
   {const yb=m.querySelector('.ybar');if(yb){bindGo(yb);const on=yb.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}}
   m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
   const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft')?$('#ft').value:'';fl.y=[...m.querySelectorAll('.yck input:checked')].map(x=>x.value);S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
@@ -1731,7 +1731,7 @@ function vSet(m){
   const ttl=()=>info.title+(fl.y.length?'（'+fl.y.slice().sort().join('、')+' 年）':'')+(fl.s?'・'+fl.s:'')+(fl.t?'・'+fl.t:'')+(fl.q?'・含「'+fl.q+'」':'');
   $('#exw').onclick=()=>exportDialog(list,ttl(),'docx');
   $('#exp').onclick=()=>exportDialog(list,ttl(),'pdf');
-  if(!list.length){$('#body').innerHTML='<div class="card note">沒有符合的題目。</div>';return;}
+  if(!list.length){$('#body').innerHTML=r.kind==='wrong'?'':'<div class="card note">沒有符合的題目。</div>';return;}
   r.mode==='quiz'?quizView($('#body'),list):listView($('#body'),list,r.kind==='manual');
   if(terms.length)markTerms($('#body'),terms);
 }
@@ -1914,7 +1914,7 @@ function quizView(el,list){
   const q=qById(Z.ids[Z.pos]);
   const c=Z.st[q.qid]||(Z.st[q.qid]={sel:null,done:false,text:''});
   const {stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
-  let h='<div class="bar"><span>第 <b>'+(Z.pos+1)+'</b> / <b>'+tot+'</b> 題</span><span>已作答 <b>'+R.done+'</b></span><span>答對 <b>'+R.ok+'</b></span><span>答錯 <b>'+R.bad+'</b></span><span>正確率 <b>'+(n?Math.round(R.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><button class="btn sm '+(S.skipDone?'on':'')+'" id="skd" aria-pressed="'+!!S.skipDone+'" title="開啟後，作答過的題目不會出現在這一輪">'+(S.skipDone?'已略過已作答題目（'+Z.hid+'）':'略過已作答題目')+'</button><div class="prog"><i style="width:'+(tot?(Z.pos+1)/tot*100:0)+'%"></i></div></div>';
+  let h='<div class="bar"><span>'+(S.route.kind==='wrong'?'第 <b>'+(Z.pos+1)+'</b> 題':'第 <b>'+(Z.pos+1)+'</b> / <b>'+tot+'</b> 題')+'</span><span>已作答 <b>'+R.done+'</b></span><span>答對 <b>'+R.ok+'</b></span><span>答錯 <b>'+R.bad+'</b></span><span>正確率 <b>'+(n?Math.round(R.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><button class="btn sm '+(S.skipDone?'on':'')+'" id="skd" aria-pressed="'+!!S.skipDone+'" title="開啟後，作答過的題目不會出現在這一輪">'+(S.skipDone?'已略過已作答題目（'+Z.hid+'）':'略過已作答題目')+'</button><div class="prog"><i style="width:'+(tot?(Z.pos+1)/tot*100:0)+'%"></i></div></div>';
   h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'stem');
   if(isMC){
     h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
@@ -2081,7 +2081,7 @@ function vMine(m){
   const all={n:att.length,ok:att.filter(a=>a.ok).length};
   const allRate=fn=>{let n=0,w=0;for(const q of S.questions){if(!fn(q))continue;const st=S.stats[q.qid];if(st){n+=st.n;w+=st.wrong;}}return n?Math.round((n-w)/n*100)+'%':'–';};
   const row=(x,tot,link,cmp)=>{const r=x.n?x.ok/x.n:0;const cls=!x.n?'':r>=0.8?'ok':r>=0.6?'warn':'bad';return '<tr><td>'+link+'</td><td>'+x.n+' / '+tot+'</td><td><span class="tag '+cls+'">'+pct(x.ok,x.n)+'</span></td><td>'+pct(x.lastOk,x.n)+'</td><td class="note">'+cmp+'</td></tr>';};
-  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>做過 <b>'+all.n+'</b> 題</span><span>正確率 <b>'+pct(all.ok,all.n)+'</b></span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b> 題</span></div><div class="note" style="margin-top:6px">僅自己可見。申論題不列入統計</div></div>';
+  let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>做過 <b>'+all.n+'</b> 題</span><span>正確率 <b>'+pct(all.ok,all.n)+'</b></span></div><div class="note" style="margin-top:6px">僅自己可見。申論題不列入統計</div></div>';
   if(!all.n){m.innerHTML=h+'<div class="card note">還沒有作答紀錄</div>';return;}
   h+='<div class="wbar"><div class="seg"><button data-mby="cat" class="'+(by==='cat'?'on':'')+'">依類科</button><button data-mby="subj" class="'+(by==='subj'?'on':'')+'">依科目</button></div><span class="note">每題以第一次作答計算正確率；「已訂正」看每題最近一次作答是否答對</span></div>';
   const th='<tr><th>'+(by==='cat'?'類科':'科目')+'</th><th>做過 / 題數</th><th>正確率</th><th>已訂正</th><th>全體正確率</th></tr>';
@@ -2108,14 +2108,12 @@ function vHist(m){
   const mc=all.filter(x=>x.kind==='mc'),es=all.filter(x=>x.kind==='es');
   let list=H.tab==='mc'?mc:H.tab==='es'?es:all;
   if(H.wrongOnly)list=list.filter(x=>x.kind==='mc'&&!x.ok);
-  const HF=S.hf||(S.hf={by:'subj',k:''});
-  const hcnt=new Map();for(const x of list){const ks=HF.by==='subj'?[x.q.subject]:CLS.get(x.q.qid).cats.filter(c=>ALL_CATS.includes(c));for(const k of ks)hcnt.set(k,(hcnt.get(k)||0)+1);}
-  if(HF.k&&!hcnt.has(HF.k))HF.k='';const hbase=list.length;
-  if(HF.k)list=list.filter(x=>HF.by==='subj'?x.q.subject===HF.k:CLS.get(x.q.qid).cats.includes(HF.k));
+  const HF=S.hf&&'c' in S.hf?S.hf:(S.hf={s:'',c:''});const hbaseQ=list.map(x=>x.q);
+  list=list.filter(x=>scOk(x.q,HF));
   const okN=mc.filter(x=>x.ok).length;
-  let h='<div class="toolbar"><h2 class="pg" style="margin:0">我的作答紀錄</h2><span class="note">選擇題 '+mc.length+' 題（答對 '+okN+'、答錯 '+(mc.length-okN)+'）・申論題 '+es.length+' 份・僅自己可見，申論答案可在此修改</span></div>';
-  const typeSel='<select id="htab" aria-label="題型">'+[['all','全部（'+all.length+'）'],['mc','選擇題（'+mc.length+'）'],['es','申論題（'+es.length+'）']].map(([k,l])=>'<option value="'+k+'"'+(H.tab===k?' selected':'')+'>'+l+'</option>').join('')+'</select>';
-  if(all.length)h+='<div class="wbar">'+typeSel+'<div class="seg"><button data-hby="subj" class="'+(HF.by==='subj'?'on':'')+'">依科目</button><button data-hby="cat" class="'+(HF.by==='cat'?'on':'')+'">依類科</button></div><div class="wchips"><button class="hchip'+(HF.k?'':' on')+'" data-hk="">全部<span class="c">'+hbase+'</span></button>'+[...hcnt.keys()].sort((a,b)=>hcnt.get(b)-hcnt.get(a)).map(k=>'<button class="hchip'+(HF.k===k?' on':'')+'" data-hk="'+esc(k)+'">'+esc(k)+'<span class="c">'+hcnt.get(k)+'</span></button>').join('')+'</div>'+(H.tab!=='es'?'<label class="note" style="white-space:nowrap"><input type="checkbox" id="hwo"'+(H.wrongOnly?' checked':'')+'> 只看答錯</label>':'')+(list.length?'<button class="btn sm primary" id="hq">刷這些題</button>':'')+'</div>';
+  let h='<h2 class="pg">我的作答紀錄</h2>';
+  const typeSel='<select id="htab" aria-label="題型">'+[['all','全部題型'],['mc','選擇題'],['es','申論題']].map(([k,l])=>'<option value="'+k+'"'+(H.tab===k?' selected':'')+'>'+l+'</option>').join('')+'</select>';
+  if(all.length)h+=scBar(hbaseQ,HF,typeSel,'<span class="sp" style="flex:1"></span>'+(H.tab!=='es'?'<label class="note" style="white-space:nowrap"><input type="checkbox" id="hwo"'+(H.wrongOnly?' checked':'')+'> 只看答錯</label>':'')+(list.length?'<button class="btn sm primary" id="hq">刷這些題</button>':''));
   if(!list.length){m.innerHTML=h+'<div class="card note">'+(all.length?'沒有符合條件的紀錄。':'還沒有作答紀錄，去刷題吧！')+'</div>';bindHist(m,list);return;}
   let day='';h+='<div class="card"><div class="hist">';
   for(const x of list.slice(0,H.lim)){
@@ -2135,8 +2133,7 @@ function vHist(m){
 }
 function bindHist(m,list){
   const H=S.hist;
-  m.querySelectorAll('[data-hby]').forEach(b=>b.onclick=()=>{S.hf={by:b.dataset.hby,k:''};render();});
-  m.querySelectorAll('[data-hk]').forEach(b=>b.onclick=()=>{S.hf.k=b.dataset.hk;render();});
+  bindSc(m,S.hf);
   const ht=m.querySelector('#htab');if(ht)ht.onchange=()=>{H.tab=ht.value;H.lim=60;if(H.tab==='es')H.wrongOnly=false;render();};
   const w=m.querySelector('#hwo');if(w)w.onchange=()=>{H.wrongOnly=w.checked;H.lim=60;render();};
   const mo=m.querySelector('#hmore');if(mo)mo.onclick=()=>{H.lim+=60;render();};
