@@ -109,6 +109,9 @@ aside .sub{padding-left:14px}
 .wchips{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
 .wbar .wq{flex:1;min-width:200px}
 @media (max-width:700px){.wsearch{width:100%}}
+.qrate{position:absolute;top:8px;right:10px;font-size:.72rem;color:var(--muted);opacity:.65;pointer-events:none;white-space:nowrap}
+.card.qz,.qlist>li,details.hrow>summary{position:relative}
+.qlist>li .qh,.card.qz .tags{padding-right:84px}details.hrow>summary{padding-right:84px}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
 .hth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -1568,7 +1571,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.2.5',d:'2026-12-30',t:'我的作答紀錄版面改為與錯題本一致：右上條列／刷題切換，搜尋欄＋科目、類科、題型下拉選單，「篩選・說明」收合區內可勾選只看答錯。'};
+const CHANGELOG={v:'1.2.6',d:'2026-12-30',t:'作答統計移除「還沒做過的類科」、說明文字與類科全體正確率欄；刷題作答後、錯題本與作答紀錄的題目右上角以淺色小字顯示該題全體答對率。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -1836,7 +1839,8 @@ function tagsHTML(q,showSrc){
   if(S.prac.res[q.qid])t+='<span class="tag '+(S.prac.res[q.qid]==='ok'?'ok':'bad')+'">'+(S.prac.res[q.qid]==='ok'?'上次答對':'上次答錯')+'</span>';
   return t;
 }
-function statHTML(q){const st=S.stats[q.qid];if(!st||!st.n)return '<div class="statline">總體錯誤率：尚無人作答</div>';return '<div class="statline">總體錯誤率 <b>'+Math.round(st.wrong/st.n*100)+'%</b>（'+st.users+' 人作答，以首次作答計）</div>';}
+function statHTML(q){return rateBadge(q);}
+function rateBadge(q){const st=S.stats[q.qid];if(!st||!st.n||isEss(q))return '';return '<span class="qrate" title="全體答對率（每人以第一次作答計，'+st.users+' 人）">答對率 '+Math.round((st.n-st.wrong)/st.n*100)+'%</span>';}
 const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
 function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
 function edHTML(q,open){
@@ -1853,9 +1857,9 @@ function listView(el,list,editOpen){
   let h='<div class="card"><ol class="qlist">';
   for(const q of shown){
     const {stem,opts}=qparts(q),ans=ansOf(q);
-    h+='<li data-q="'+q.qid+'"><div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div>'+stemHTML(q,stem,'qs');
+    h+='<li data-q="'+q.qid+'">'+(S.route.kind==='wrong'?rateBadge(q):'')+'<div class="qh"><b>'+esc(qLabel(q))+'</b>'+tagsHTML(q,showSrc)+'</div>'+stemHTML(q,stem,'qs');
     if(opts.length)h+='<ul class="optl">'+opts.map(o=>'<li class="'+(ans&&ans.includes(o.k)?'ans':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>';
-    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+(ME.is_admin?'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button>':'')+'</div>'+(ME.is_admin?txtEdHTML(q):'')+maHTML(q,false)+(isEss(q)||S.route.kind!=='wrong'?'':statHTML(q))+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
+    h+='<div class="qfoot">'+(opts.length?(ans?'<button class="lk" data-show>顯示答案</button><span class="ansv hidden tag ok">答案：'+esc(ans)+'</span>':'<span class="kw">無標準答案資料</span>'):'')+(S.ma[q.qid]?'<button class="lk" data-ma>'+(q.type==='申論'?'顯示參考答案':'顯示詳解')+'</button>':'')+(q.type==='申論'&&S.postsOK?'<button class="lk" data-ptoggle="sa-'+q.qid+'">參考答案（'+S.sas.filter(x=>x.qid===q.qid).length+'）</button>':'')+(editable(q)?'<button class="lk" data-edit>調整類科</button>':'')+kwHTML(q)+(ME.is_admin?'<button class="lk" data-tedit>修改文字</button><button class="lk danger" data-qdel>刪除此題</button>':'')+'</div>'+(ME.is_admin?txtEdHTML(q):'')+maHTML(q,false)+(q.type==='申論'&&S.postsOK?'<div id="sa-'+q.qid+'" class="sapanel'+(S.openSA&&S.openSA.has('sa-'+q.qid)?'':' hidden')+'">'+saPanelHTML(q,'')+'</div>':'')+(editable(q)?edHTML(q,editOpen):'')+'</li>';
   }
   const rest=list.length-shown.length;
   el.innerHTML=h+'</ol>'+(rest>0?'<div class="actions" style="justify-content:center"><button class="btn sm" data-more>顯示更多（還有 '+rest+' 題）</button>'+(rest>LIST_STEP?'<button class="btn sm" data-all>全部顯示</button>':'')+'</div>':'')+'</div>';
@@ -1915,7 +1919,7 @@ function quizView(el,list){
   const c=Z.st[q.qid]||(Z.st[q.qid]={sel:null,done:false,text:''});
   const {stem,opts}=qparts(q),ans=ansOf(q),isMC=opts.length>0;
   let h='<div class="bar"><span>'+(S.route.kind==='wrong'?'第 <b>'+(Z.pos+1)+'</b> 題':'第 <b>'+(Z.pos+1)+'</b> / <b>'+tot+'</b> 題')+'</span><span>已作答 <b>'+R.done+'</b></span><span>答對 <b>'+R.ok+'</b></span><span>答錯 <b>'+R.bad+'</b></span><span>正確率 <b>'+(n?Math.round(R.ok/n*100)+'%':'–')+'</b></span><span class="sp" style="flex:1"></span><button class="btn sm '+(Z.shuf?'on':'')+'" id="shuf">'+(Z.shuf?'已洗牌':'洗牌')+'</button><button class="btn sm '+(S.skipDone?'on':'')+'" id="skd" aria-pressed="'+!!S.skipDone+'" title="開啟後，作答過的題目不會出現在這一輪">'+(S.skipDone?'已略過已作答題目（'+Z.hid+'）':'略過已作答題目')+'</button><div class="prog"><i style="width:'+(tot?(Z.pos+1)/tot*100:0)+'%"></i></div></div>';
-  h+='<div class="card" data-q="'+q.qid+'"><div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'stem');
+  h+='<div class="card qz" data-q="'+q.qid+'">'+(c.done&&isMC?rateBadge(q):'')+'<div class="tags"><span class="tag type">'+esc(qLabel(q))+'</span>'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'stem');
   if(isMC){
     h+='<div class="opts">'+opts.map(o=>{let cls='opt';if(c.done){cls+=' locked';if(ans&&ans.includes(o.k))cls+=' right';else if(o.k===c.sel)cls+=' wrong';}else if(o.k===c.sel)cls+=' sel';return '<div class="'+cls+'" data-k="'+o.k+'"><span class="k">'+o.k+'</span><span class="t">'+esc(o.t)+'</span></div>';}).join('')+'</div>';
     if(c.done){
@@ -2080,15 +2084,14 @@ function vMine(m){
   const subQ=new Map();for(const q of S.questions)subQ.set(q.subject,(subQ.get(q.subject)||0)+1);
   const all={n:att.length,ok:att.filter(a=>a.ok).length};
   const allRate=fn=>{let n=0,w=0;for(const q of S.questions){if(!fn(q))continue;const st=S.stats[q.qid];if(st){n+=st.n;w+=st.wrong;}}return n?Math.round((n-w)/n*100)+'%':'–';};
-  const row=(x,tot,link,cmp)=>{const r=x.n?x.ok/x.n:0;const cls=!x.n?'':r>=0.8?'ok':r>=0.6?'warn':'bad';return '<tr><td>'+link+'</td><td>'+x.n+' / '+tot+'</td><td><span class="tag '+cls+'">'+pct(x.ok,x.n)+'</span></td><td>'+pct(x.lastOk,x.n)+'</td><td class="note">'+cmp+'</td></tr>';};
+  const row=(x,tot,link,cmp)=>{const r=x.n?x.ok/x.n:0;const cls=!x.n?'':r>=0.8?'ok':r>=0.6?'warn':'bad';return '<tr><td>'+link+'</td><td>'+x.n+' / '+tot+'</td><td><span class="tag '+cls+'">'+pct(x.ok,x.n)+'</span></td><td>'+pct(x.lastOk,x.n)+'</td></tr>';};
   let h='<h2 class="pg">我的作答統計</h2><div class="card"><div class="stats"><span>做過 <b>'+all.n+'</b> 題</span><span>正確率 <b>'+pct(all.ok,all.n)+'</b></span></div><div class="note" style="margin-top:6px">僅自己可見。申論題不列入統計</div></div>';
   if(!all.n){m.innerHTML=h+'<div class="card note">還沒有作答紀錄</div>';return;}
-  h+='<div class="wbar"><div class="seg"><button data-mby="cat" class="'+(by==='cat'?'on':'')+'">依類科</button><button data-mby="subj" class="'+(by==='subj'?'on':'')+'">依科目</button></div><span class="note">每題以第一次作答計算正確率；「已訂正」看每題最近一次作答是否答對</span></div>';
-  const th='<tr><th>'+(by==='cat'?'類科':'科目')+'</th><th>做過 / 題數</th><th>正確率</th><th>已訂正</th><th>全體正確率</th></tr>';
+  h+='<div class="wbar"><div class="seg"><button data-mby="cat" class="'+(by==='cat'?'on':'')+'">依類科</button><button data-mby="subj" class="'+(by==='subj'?'on':'')+'">依科目</button></div></div>';
+  const th='<tr><th>'+(by==='cat'?'類科':'科目')+'</th><th>做過 / 題數</th><th>正確率</th><th>已訂正</th></tr>';
   if(by==='cat'){const byCat=agg(q=>CLS.get(q.qid).cats);const cats=ALL_CATS.filter(c=>byCat.has(c)).sort((a,b)=>{const x=byCat.get(a),y=byCat.get(b);return x.ok/x.n-y.ok/y.n;});
     h+='<div class="card" style="overflow-x:auto"><table>'+th+cats.map(c=>row(byCat.get(c),totQ.get(c)||0,'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'">'+esc(c)+'</a>',allRate(q=>CLS.get(q.qid).cats.includes(c)))).join('')+'</table>';
-    const untouched=ALL_CATS.filter(c=>!byCat.has(c)&&totQ.get(c));
-    if(untouched.length)h+='<div class="note" style="margin-top:8px">還沒做過的類科：'+untouched.map(c=>'<a class="lk" data-go="set" data-kind="cat" data-k="'+esc(c)+'" data-mode="quiz">'+esc(c)+'</a>').join('、')+'</div>';h+='</div>';}
+    h+='</div>';}
   else{const bySub=agg(q=>[q.subject]);const ks=[...bySub.keys()].sort((a,b)=>{const x=bySub.get(a),y=bySub.get(b);return x.ok/x.n-y.ok/y.n;});
     h+='<div class="card" style="overflow-x:auto"><table>'+th+ks.map(k=>row(bySub.get(k),subQ.get(k)||0,'<a class="lk" data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>',allRate(q=>q.subject===k))).join('')+'</table></div>';}
   m.innerHTML=h;bindGo(m);
@@ -2123,9 +2126,9 @@ function vHist(m){
     const q=x.q,{stem,opts}=qparts(q),tm=x.t?fmtT(x.t).slice(11):'';
     const badge=x.kind==='mc'?'<span class="tag '+(x.ok?'ok':'bad')+'">'+(x.ok?'答對':'答錯')+'</span>':'<span class="tag type">申論</span>'+(x.p.anonymous?'<span class="tag">匿名</span>':'<span class="tag">具名</span>');
     const brief=x.kind==='mc'?'我選 '+esc(x.choice||'–')+(x.ok?'':'・正解 '+esc(ansOf(q)||'–')):esc(((x.p.body||x.p.file_name||'')+'').replace(/\s+/g,' ').slice(0,40))+((x.p.body||'').length>40?'…':'');
-    h+='<details class="hrow"><summary><span class="htime">'+esc(tm)+'</span>'+badge+'<span class="hq">'+esc(qLabel(q))+'　'+esc(stem.replace(/\s+/g,' ').slice(0,50))+(stem.length>50?'…':'')+'</span><span class="hb note">'+brief+'</span></summary><div class="hd">';
+    h+='<details class="hrow"><summary>'+(x.kind==='mc'?rateBadge(q):'')+'<span class="htime">'+esc(tm)+'</span>'+badge+'<span class="hq">'+esc(qLabel(q))+'　'+esc(stem.replace(/\s+/g,' ').slice(0,50))+(stem.length>50?'…':'')+'</span><span class="hb note">'+brief+'</span></summary><div class="hd">';
     h+='<div class="tags">'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'qs');
-    if(x.kind==='mc'){const ans=ansOf(q)||'';h+=statHTML(q)+'<ul class="optl show">'+opts.map(o=>'<li class="'+(ans.includes(o.k)?'ans':'')+(o.k===x.choice&&!x.ok?' mywrong':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+(o.k===x.choice?' <span class="tag '+(x.ok?'ok':'bad')+'">我的選擇</span>':'')+'</li>').join('')+'</ul>'+maHTML(q,true);}
+    if(x.kind==='mc'){const ans=ansOf(q)||'';h+='<ul class="optl show">'+opts.map(o=>'<li class="'+(ans.includes(o.k)?'ans':'')+(o.k===x.choice&&!x.ok?' mywrong':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+(o.k===x.choice?' <span class="tag '+(x.ok?'ok':'bad')+'">我的選擇</span>':'')+'</li>').join('')+'</ul>'+maHTML(q,true);}
     else h+='<div class="sapanel">'+postHTML(x.p,'a')+'</div>';
     h+='<div class="actions"><button class="btn sm" data-hgo="'+q.qid+'">到刷題模式再做一次</button></div></div></details>';
   }
