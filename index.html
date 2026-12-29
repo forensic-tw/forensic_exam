@@ -56,6 +56,26 @@ aside summary:hover{background:var(--accent-soft)}
 aside summary .lbl{flex:1}
 aside .sub{padding-left:14px}
 .mainwrap{flex:1;min-width:0}
+.net{position:relative}
+.netbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:4px 10px;font:inherit;font-size:.82rem;cursor:pointer;color:inherit}
+.dot{width:10px;height:10px;border-radius:50%;background:#bbb;flex:none}
+.net[data-s=ok] .dot{background:#2e9d5b}.net[data-s=slow] .dot{background:#e39b16}.net[data-s=down] .dot{background:#d33b2c}.net[data-s=offline] .dot{background:#888}
+.net[data-s=check] .dot{background:#e3c216;animation:npulse 1s ease-in-out infinite}
+@keyframes npulse{50%{opacity:.3}}
+.netpop{position:absolute;right:0;top:calc(100% + 6px);width:300px;max-width:86vw;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:12px 14px;z-index:30;font-size:.88rem;line-height:1.6}
+.netpop h4{margin:0 0 4px;font-size:.95rem}.netpop ul{margin:4px 0;padding-left:18px}
+@media (max-width:600px){.nett{display:none}.netbtn{padding:6px}}
+/* 等待資料庫：貓咪從門後探頭 */
+.catwait{text-align:center;padding:28px 16px}
+.catwait svg{width:200px;height:150px;display:block;margin:0 auto 6px}
+.catwait .cmsg{font-weight:700;margin:4px 0}.catwait .csub{color:var(--mut,#6b6f76);font-size:.88rem;max-width:460px;margin:4px auto}
+.cat-peek{animation:catpeek 3.4s ease-in-out infinite}
+@keyframes catpeek{0%,14%{transform:translateX(14px)}32%{transform:translateX(-34px)}44%{transform:translateX(-34px) rotate(-6deg)}56%{transform:translateX(-34px) rotate(4deg)}66%{transform:translateX(-34px)}82%,100%{transform:translateX(14px)}}
+.cat-eye{animation:catblink 3.4s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes catblink{0%,48%,52%,100%{transform:scaleY(1)}50%{transform:scaleY(.1)}}
+.cat-paw{animation:catpaw 3.4s ease-in-out infinite}
+@keyframes catpaw{0%,22%{transform:translateX(14px)}36%,64%{transform:translateX(-12px)}78%,100%{transform:translateX(14px)}}
+@media (prefers-reduced-motion:reduce){.cat-peek,.cat-paw,.cat-eye{animation:none}.cat-peek{transform:translateX(-34px)}.cat-paw{transform:translateX(-12px)}}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px}
 .top h1{font-size:1.1rem;margin:0;letter-spacing:.03em;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;writing-mode:horizontal-tb}
 .top .acct{position:relative;flex:0 0 auto}
@@ -310,6 +330,7 @@ ul.optl.show li.mywrong{color:var(--bad)}
     <button class="btn sm" id="tog" aria-label="收合或展開目錄">☰ 目錄</button>
     <button class="btn sm hidden" id="back" aria-label="返回上一頁" title="返回上一頁（也可用瀏覽器的返回鍵）" disabled>← 返回</button>
     <h1>鑑識特考資料庫</h1>
+    <div class="net hidden" id="net"><button class="netbtn" id="netBtn" aria-expanded="false" aria-label="連線狀態" title="連線狀態"><span class="dot" id="netDot"></span><span class="nett" id="netTxt">檢查中</span></button><div class="netpop hidden" id="netPop" role="dialog" aria-label="連線狀態"></div></div>
     <button class="btn sm hidden" id="fsbtn" title="全螢幕檢視" aria-label="全螢幕檢視">⛶<span class="fst"> 全螢幕</span></button>
     <div class="acct hidden" id="acct"><button class="btn sm acct-btn" id="acctBtn" aria-expanded="false">帳號 ▾</button><div class="acct-menu hidden" id="who"></div></div>
   </div>
@@ -321,6 +342,7 @@ ul.optl.show li.mywrong{color:var(--bad)}
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>if(!window.supabase)document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -2536,7 +2558,10 @@ function vUsers(m){
 
 /* ===== 登入 ===== */
 function shell(on){$('#side').classList.toggle('hidden',!on);$('#tog').classList.toggle('hidden',!on);const b=$('#back');if(b){b.classList.toggle('hidden',!on);if(!b.onclick)b.onclick=()=>{if(NAV.depth>0)history.back();};}}
-function showSetup(){shell(false);$('#main').innerHTML='<div class="card login"><h2 class="pg">尚未設定資料庫</h2><div class="note">請依「設定說明」建立 Supabase 專案，並在 config.js 填入專案網址（url）與 anon key 後重新整理。</div></div>';}
+function showSetup(){shell(false);
+  const noCfg=!window.APP_CONFIG,noKey=!CFG.url||!CFG.anonKey,noLib=!window.supabase;
+  const why=noCfg?'讀不到 config.js（檔案不存在或被擋下）。':noKey?'config.js 裡缺少 url 或 anonKey。':noLib?'資料庫連線元件（supabase-js）下載失敗，可能被廣告封鎖、防毒軟體或網路（學校／公司網路）擋下。':'';
+  $('#main').innerHTML='<div class="card login"><h2 class="pg">'+(noLib&&!noCfg&&!noKey?'無法連線資料庫':'尚未設定資料庫')+'</h2><div class="note">原因：'+esc(why)+'</div><div class="note" style="margin-top:8px">請先試：按 Ctrl＋Shift＋R 強制重新整理、改用無痕視窗，或暫停廣告封鎖外掛後再開。'+(noCfg||noKey?'管理者請確認 GitHub 上的 config.js 已填入專案網址（url）與 anon key。':'')+'</div><div class="prow" style="justify-content:center;margin-top:10px"><button class="btn sm" onclick="location.reload()">重新整理</button></div></div>';}
 function showLogin(){
   shell(false);$('#who').textContent='';$('#acct').classList.add('hidden');
   $('#main').innerHTML='<div class="card login"><h2 class="pg">鑑識特考資料庫</h2><p class="note">請用 Google 帳號登入。第一次登入時需要填寫學號與姓名，作答紀錄會記錄帳號</p><button class="btn primary gbtn" id="glogin">以 Google 帳號登入</button><div class="err" id="lerr"></div></div>';
@@ -2578,13 +2603,70 @@ async function afterLogin(user){
   $('#out').onclick=async()=>{await SB.auth.signOut();location.reload();};
   $('#edp').onclick=()=>showProfile(p,user);
   $('#rpt').onclick=()=>{$('#who').classList.add('hidden');reportDialog();};
-  $('#main').innerHTML='<div class="card note">載入題庫中…</div>';
+  $('#main').innerHTML=catHTML('載入題庫中…');
   try{await loadAll();}catch(e){$('#main').innerHTML='<div class="card"><div class="err">載入題庫失敗：'+esc(e.message||e)+'</div></div>';return;}
   render();
 }
+/* ===== 連線狀態 ===== */
+const NET={s:'check',ms:0,at:0,err:'',fails:0,timer:null};
+const NET_TXT={check:'檢查中',ok:'連線正常',slow:'連線較慢',down:'資料庫無回應',offline:'網路已中斷'};
+function netSet(st,info){Object.assign(NET,info||{},{s:st});const n=$('#net');if(!n)return;n.classList.remove('hidden');n.dataset.s=st;$('#netTxt').textContent=NET_TXT[st];$('#netBtn').title='連線狀態：'+NET_TXT[st]+(NET.ms&&st!=='down'?'（'+NET.ms+' ms）':'');if(!$('#netPop').classList.contains('hidden'))netPop();}
+async function netPing(ms){
+  if(!navigator.onLine){netSet('offline',{at:Date.now(),err:'瀏覽器顯示目前沒有網路連線'});return false;}
+  const ctl=new AbortController(),t0=performance.now(),to=setTimeout(()=>ctl.abort(),ms||8000);
+  try{const r=await fetch(CFG.url+'/auth/v1/health',{headers:{apikey:CFG.anonKey},signal:ctl.signal,cache:'no-store'});
+    const dt=Math.round(performance.now()-t0);
+    if(!r.ok)throw new Error('HTTP '+r.status+(r.status===540||r.status===503?'（專案可能已暫停）':''));
+    netSet(dt>2500?'slow':'ok',{ms:dt,at:Date.now(),err:'',fails:0});return true;
+  }catch(e){netSet('down',{at:Date.now(),err:e.name==='AbortError'?'超過 '+Math.round((ms||8000)/1000)+' 秒沒有回應':(e.message||String(e)),fails:NET.fails+1});return false;}
+  finally{clearTimeout(to);}
+}
+function netPop(){const p=$('#netPop'),st=NET.s,ago=NET.at?Math.max(0,Math.round((Date.now()-NET.at)/1000)):null;
+  let h='<h4>'+NET_TXT[st]+'</h4><div class="note">'+(ago!==null?'最後檢查：'+ago+' 秒前':'尚未檢查')+(NET.ms&&st!=='down'&&st!=='offline'?'・回應 '+NET.ms+' ms':'')+'</div>';
+  if(st==='ok')h+='<div style="margin-top:6px">網站與資料庫都正常運作。</div>';
+  if(st==='slow')h+='<div style="margin-top:6px">資料庫有回應，但比平常慢，可能是網路較慢或資料庫剛啟動，稍等一下即可。</div>';
+  if(st==='offline')h+='<div style="margin-top:6px">你的裝置目前沒有連上網路，請檢查 Wi-Fi 或行動網路。</div>';
+  if(st==='down')h+='<div style="margin-top:6px">原因：'+esc(NET.err||'未知')+'</div><ul><li>Supabase 免費專案約 <b>7 天沒人使用會自動暫停</b>：管理者到 supabase.com 專案頁按「Restore project」，幾分鐘後恢復。</li><li>可到 status.supabase.com 查看是否為官方故障。</li><li>換手機網路試試；若別人可以開，可能是你的網路或外掛擋住。</li></ul>';
+  h+='<div class="prow" style="margin-top:8px"><button class="btn sm" id="netRe">重新檢查</button></div>';
+  p.innerHTML=h;p.querySelector('#netRe').onclick=async e=>{e.stopPropagation();netSet('check');await netPing();};}
+function netInit(){const b=$('#netBtn'),p=$('#netPop');
+  b.onclick=e=>{e.stopPropagation();const open=p.classList.toggle('hidden')===false;b.setAttribute('aria-expanded',open);if(open)netPop();};
+  document.addEventListener('click',e=>{if(!e.target.closest('#net')){p.classList.add('hidden');b.setAttribute('aria-expanded','false');}});
+  addEventListener('online',()=>{netSet('check');netPing();});addEventListener('offline',()=>netSet('offline',{at:Date.now()}));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-NET.at>30000)netPing();});
+  const loop=()=>{NET.timer=setTimeout(async()=>{if(!document.hidden)await netPing();loop();},NET.s==='down'||NET.s==='offline'?15000:60000);};loop();}
+/* 包住 supabase 的 fetch：實際請求失敗時立即更新狀態 */
+function netFetch(u,o){return fetch(u,o).then(r=>{if(r.status>=500&&NET.s!=='down')netPing();else if(NET.s==='down'||NET.s==='check')netPing();return r;},e=>{if(e&&e.name!=='AbortError')netPing();throw e;});}
+function catHTML(msg,sub){return '<div class="card catwait" role="status" aria-live="polite"><svg viewBox="0 0 200 150" aria-hidden="true">'
+ +'<rect x="0" y="0" width="200" height="150" rx="14" fill="#efe9de"/><rect x="0" y="128" width="200" height="22" fill="#d9cdb8"/>'
+ +'<rect x="84" y="16" width="76" height="114" fill="#8a5a36"/><rect x="90" y="22" width="64" height="108" fill="#2f2a33"/>'
+ +'<g class="cat-peek" style="transform-origin:122px 92px">'
+ +'<polygon points="106,74 111,56 120,70" fill="#e8964e"/><polygon points="124,70 133,56 138,74" fill="#e8964e"/><polygon points="109,71 112,61 117,69" fill="#f6c2b8"/><polygon points="127,69 132,61 135,71" fill="#f6c2b8"/>'
+ +'<ellipse cx="122" cy="88" rx="20" ry="18" fill="#f0a35e"/><path d="M108 80 q4 -3 8 0 M128 80 q4 -3 8 0" stroke="#c97a35" stroke-width="2" fill="none"/>'
+ +'<ellipse class="cat-eye" cx="114.5" cy="87" rx="3" ry="4" fill="#2b2b2b"/><ellipse class="cat-eye" cx="129.5" cy="87" rx="3" ry="4" fill="#2b2b2b"/>'
+ +'<circle cx="115.5" cy="85.5" r="1" fill="#fff"/><circle cx="130.5" cy="85.5" r="1" fill="#fff"/>'
+ +'<path d="M120 94 h4 l-2 2.5 z" fill="#e57b8c"/><path d="M122 96.5 q-2.5 3 -5 1.5 M122 96.5 q2.5 3 5 1.5" stroke="#7a4a2a" stroke-width="1.2" fill="none"/>'
+ +'<path d="M104 93 l-10 -2 M104 96 l-10 2 M140 93 l10 -2 M140 96 l10 2" stroke="#7a4a2a" stroke-width="1"/></g>'
+ +'<g class="cat-paw"><ellipse cx="104" cy="122" rx="8" ry="5.5" fill="#f0a35e"/><path d="M100 124 v-3 M104 125 v-3 M108 124 v-3" stroke="#c97a35" stroke-width="1"/></g>'
+ +'<rect x="104" y="22" width="56" height="108" fill="#b47a4a"/><rect x="112" y="32" width="40" height="38" rx="3" fill="none" stroke="#9a6438" stroke-width="2"/><rect x="112" y="80" width="40" height="40" rx="3" fill="none" stroke="#9a6438" stroke-width="2"/><circle cx="110" cy="78" r="3" fill="#e2c26a"/>'
+ +'<rect x="160" y="16" width="6" height="114" fill="#8a5a36"/></svg><div class="cmsg">'+esc(msg)+'</div>'+(sub?'<div class="csub">'+sub+'</div>':'')+'</div>';}
+/* 等資料庫回應：失敗就顯示貓咪動畫並每 5 秒重試，恢復後自動繼續 */
+async function waitDB(){
+  let t0=Date.now(),n=0;$('#main').innerHTML=catHTML('連線資料庫中…');
+  const slowT=setTimeout(()=>{if(NET.s==='check')$('#main').innerHTML=catHTML('資料庫開啟中，請稍候…','資料庫剛被喚醒時可能需要數十秒。');},3000);
+  while(!(await netPing(10000))){n++;const sec=Math.round((Date.now()-t0)/1000);
+    const cw=$('#main .catwait');const html=catHTML(NET.s==='offline'?'目前沒有網路連線，等待恢復中…':'等待資料庫開啟中…（已等待 '+sec+' 秒）',
+      (NET.s==='offline'?'請檢查 Wi-Fi 或行動網路，恢復後會自動繼續。':'每 5 秒自動重試，恢復後會自動進入題庫。'+(sec>=15?'<br>等太久的話：Supabase 免費專案 7 天沒人使用會自動暫停，請管理者到 supabase.com 按「Restore project」。':''))
+      +'<div class="prow" style="justify-content:center;margin-top:10px"><button class="btn sm" onclick="location.reload()">重新整理</button></div>');
+    if(cw&&n>1){const t=document.createElement('div');t.innerHTML=html;cw.querySelector('.cmsg').replaceWith(t.querySelector('.cmsg'));const old=cw.querySelector('.csub'),nw=t.querySelector('.csub');if(old)old.replaceWith(nw);else cw.appendChild(nw);}else $('#main').innerHTML=html;
+    await new Promise(r=>setTimeout(r,5000));}
+  clearTimeout(slowT);
+}
 (async()=>{
   if(!CFG.url||!CFG.anonKey||!window.supabase){showSetup();return;}
-  SB=supabase.createClient(CFG.url,CFG.anonKey);
+  netInit();netSet('check');
+  await waitDB();
+  SB=supabase.createClient(CFG.url,CFG.anonKey,{global:{fetch:netFetch}});
   const {data}=await SB.auth.getSession();
   if(!data||!data.session){showLogin();return;}
   afterLogin(data.session.user);
