@@ -111,7 +111,6 @@ aside .sub{padding-left:14px}
 @media (max-width:700px){.wsearch{width:100%}}
 .qrate{position:absolute;top:8px;right:10px;font-size:.72rem;color:var(--muted);opacity:.65;pointer-events:none;white-space:nowrap}
 .card.qz,.qlist>li,details.hrow>summary{position:relative}
-.qlist>li .qh,.card.qz .tags{padding-right:84px}details.hrow>summary{padding-right:84px}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
 .hth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -619,7 +618,7 @@ async function loadAll(){
   S.myAtt=attMC.filter(a=>a.correct!=null).map(a=>({qid:a.qid,ok:a.correct}));
   S.myHist=attMC.filter(a=>a.correct!=null).map(a=>({qid:a.qid,choice:a.choice,ok:a.correct,t:a.created_at}));
   S.prac={res:{},wrong:{}};for(const a of attMC)applyAttempt(a.qid,a.correct);
-  await Promise.all([loadStats(),loadMine()]);
+  await loadMine();
 }
 const ESS=new Map();function isEss(q){if(!q)return false;if(!ESS.has(q.qid))ESS.set(q.qid,!qparts(q).opts.length);return ESS.get(q.qid);}
 function qById(id){if(S.qmapSrc!==S.questions||S.qmapN!==S.questions.length){S.qmap=new Map(S.questions.map(q=>[q.qid,q]));S.qmapSrc=S.questions;S.qmapN=S.questions.length;}return S.qmap.get(id);}
@@ -1381,7 +1380,7 @@ async function importFiles(fileList){
     if(rec){try{prog('上傳中（'+(done+1)+'）：'+e.name);await uploadRec(rec);added++;}catch(err){failed.push(e.name+'：'+err.message);S.files=S.files.filter(x=>x.id!==rec.id);S.questions=S.questions.filter(q=>q.fid!==rec.id);if(S.qAll)S.qAll=S.qAll.filter(q=>q.fid!==rec.id);}}
     done++;prog(null,Math.round(done/(done+queue.length)*100));
   }
-  await loadStats();render();prog('完成：新增 '+added+' 個檔案到共用題庫（重複的檔案已略過'+(skipped?'；已排除 '+skipped+' 個 GIF／HTML 檔':'')+'）'+(failed.length?'；失敗 '+failed.length+' 個：'+failed.join('；'):'')+'。',100);
+  render();prog('完成：新增 '+added+' 個檔案到共用題庫（重複的檔案已略過'+(skipped?'；已排除 '+skipped+' 個 GIF／HTML 檔':'')+'）'+(failed.length?'；失敗 '+failed.length+' 個：'+failed.join('；'):'')+'。',100);
 }
 
 
@@ -1571,7 +1570,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.2.6',d:'2026-12-30',t:'作答統計移除「還沒做過的類科」、說明文字與類科全體正確率欄；刷題作答後、錯題本與作答紀錄的題目右上角以淺色小字顯示該題全體答對率。'};
+const CHANGELOG={v:'1.2.7',d:'2026-12-30',t:'作答紀錄展開題目時，以綠色標示正確答案，移除與選項重疊的「我的選擇」標籤；移除題目右上角的答對率，不再統計全體錯誤率。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -1840,7 +1839,7 @@ function tagsHTML(q,showSrc){
   return t;
 }
 function statHTML(q){return rateBadge(q);}
-function rateBadge(q){const st=S.stats[q.qid];if(!st||!st.n||isEss(q))return '';return '<span class="qrate" title="全體答對率（每人以第一次作答計，'+st.users+' 人）">答對率 '+Math.round((st.n-st.wrong)/st.n*100)+'%</span>';}
+function rateBadge(q){return '';}
 const qLabel=q=>(q.type==='申論'?q.no+'、':'第 '+q.no+' 題');
 function editable(q){const c=CLS.get(q.qid);return ME.is_admin&&c.mode!=='skip'&&!(c.gen&&q.subject!=='英文&憲法');}
 function edHTML(q,open){
@@ -2128,7 +2127,7 @@ function vHist(m){
     const brief=x.kind==='mc'?'我選 '+esc(x.choice||'–')+(x.ok?'':'・正解 '+esc(ansOf(q)||'–')):esc(((x.p.body||x.p.file_name||'')+'').replace(/\s+/g,' ').slice(0,40))+((x.p.body||'').length>40?'…':'');
     h+='<details class="hrow"><summary>'+(x.kind==='mc'?rateBadge(q):'')+'<span class="htime">'+esc(tm)+'</span>'+badge+'<span class="hq">'+esc(qLabel(q))+'　'+esc(stem.replace(/\s+/g,' ').slice(0,50))+(stem.length>50?'…':'')+'</span><span class="hb note">'+brief+'</span></summary><div class="hd">';
     h+='<div class="tags">'+tagsHTML(q,true)+'</div>'+stemHTML(q,stem,'qs');
-    if(x.kind==='mc'){const ans=ansOf(q)||'';h+='<ul class="optl show">'+opts.map(o=>'<li class="'+(ans.includes(o.k)?'ans':'')+(o.k===x.choice&&!x.ok?' mywrong':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+(o.k===x.choice?' <span class="tag '+(x.ok?'ok':'bad')+'">我的選擇</span>':'')+'</li>').join('')+'</ul>'+maHTML(q,true);}
+    if(x.kind==='mc'){const ans=ansOf(q)||'';h+='<ul class="optl show">'+opts.map(o=>'<li class="'+(ans.includes(o.k)?'ans':'')+(o.k===x.choice&&!x.ok?' mywrong':'')+'"><span class="k">('+o.k+')</span>'+esc(o.t)+'</li>').join('')+'</ul>'+maHTML(q,true);}
     else h+='<div class="sapanel">'+postHTML(x.p,'a')+'</div>';
     h+='<div class="actions"><button class="btn sm" data-hgo="'+q.qid+'">到刷題模式再做一次</button></div></div></details>';
   }
