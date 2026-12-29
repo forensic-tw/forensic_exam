@@ -1568,7 +1568,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.2.4',d:'2026-12-30',t:'錯題本有錯題時也不顯示錯題數量（含匯出列與刷題進度）。'};
+const CHANGELOG={v:'1.2.5',d:'2026-12-30',t:'我的作答紀錄版面改為與錯題本一致：右上條列／刷題切換，搜尋欄＋科目、類科、題型下拉選單，「篩選・說明」收合區內可勾選只看答錯。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -2109,11 +2109,12 @@ function vHist(m){
   let list=H.tab==='mc'?mc:H.tab==='es'?es:all;
   if(H.wrongOnly)list=list.filter(x=>x.kind==='mc'&&!x.ok);
   const HF=S.hf&&'c' in S.hf?S.hf:(S.hf={s:'',c:''});const hbaseQ=list.map(x=>x.q);
-  list=list.filter(x=>scOk(x.q,HF));
-  const okN=mc.filter(x=>x.ok).length;
-  let h='<h2 class="pg">我的作答紀錄</h2>';
+  const hterms=qTerms(H.q||'');
+  list=list.filter(x=>scOk(x.q,HF)&&qMatch(x.q,hterms));
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">我的作答紀錄</h2><span class="sp"></span><div class="seg"><button class="on" aria-pressed="true">條列</button><button id="hq" aria-pressed="false">刷題</button></div></div>';
   const typeSel='<select id="htab" aria-label="題型">'+[['all','全部題型'],['mc','選擇題'],['es','申論題']].map(([k,l])=>'<option value="'+k+'"'+(H.tab===k?' selected':'')+'>'+l+'</option>').join('')+'</select>';
-  if(all.length)h+=scBar(hbaseQ,HF,typeSel,'<span class="sp" style="flex:1"></span>'+(H.tab!=='es'?'<label class="note" style="white-space:nowrap"><input type="checkbox" id="hwo"'+(H.wrongOnly?' checked':'')+'> 只看答錯</label>':'')+(list.length?'<button class="btn sm primary" id="hq">刷這些題</button>':''));
+  if(all.length){h+=scBar(hbaseQ,HF,'<input type="search" id="hqs" class="qsearch wq" placeholder="搜尋作答紀錄（空白分隔：新增多個關鍵詞）" value="'+esc(H.q||'')+'">',typeSel);
+    h+='<details class="fold"'+(H.fold?' open':'')+' id="hfold"><summary><span>篩選・說明</span><span class="note">'+(H.wrongOnly?'只看答錯':'全部紀錄')+'</span></summary><div class="foldin"><div class="note" style="margin:0 0 8px">僅自己可見。申論題紀錄為個人提交答案（具名或匿名都會列出），可在此處修改。同一題只保留最近一次作答。</div>'+(H.tab!=='es'?'<label class="note"><input type="checkbox" id="hwo"'+(H.wrongOnly?' checked':'')+'> 只看答錯</label>':'')+'</div></details>';}
   if(!list.length){m.innerHTML=h+'<div class="card note">'+(all.length?'沒有符合條件的紀錄。':'還沒有作答紀錄，去刷題吧！')+'</div>';bindHist(m,list);return;}
   let day='';h+='<div class="card"><div class="hist">';
   for(const x of list.slice(0,H.lim)){
@@ -2136,9 +2137,11 @@ function bindHist(m,list){
   bindSc(m,S.hf);
   const ht=m.querySelector('#htab');if(ht)ht.onchange=()=>{H.tab=ht.value;H.lim=60;if(H.tab==='es')H.wrongOnly=false;render();};
   const w=m.querySelector('#hwo');if(w)w.onchange=()=>{H.wrongOnly=w.checked;H.lim=60;render();};
+  const fd=m.querySelector('#hfold');if(fd)fd.ontoggle=()=>{H.fold=fd.open;};
+  const qs=m.querySelector('#hqs');if(qs){const up=()=>{H.q=qs.value.trim();H.lim=60;render();const i=$('#hqs');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}};qs.addEventListener('change',up);qs.onkeydown=e=>{if(e.key==='Enter')up();};}
   const mo=m.querySelector('#hmore');if(mo)mo.onclick=()=>{H.lim+=60;render();};
   const go=ids=>{S.route={v:'set',kind:'ids',ids,mode:'quiz',title:'我的作答紀錄',sub:'依作答紀錄挑出的題目。'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);};
-  const hq=m.querySelector('#hq');if(hq)hq.onclick=()=>go([...new Set(list.map(x=>x.q.qid))]);
+  const hq=m.querySelector('#hq');if(hq)hq.onclick=()=>{if(!list.length){toast('沒有可刷的題目');return;}go([...new Set(list.map(x=>x.q.qid))]);};
   m.querySelectorAll('[data-hgo]').forEach(b=>b.onclick=e=>{e.preventDefault();go([b.dataset.hgo]);});
 }
 /* ===== 匿名統計：方塊 → 錯題排行 ===== */
