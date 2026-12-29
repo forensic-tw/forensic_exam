@@ -73,10 +73,15 @@ aside .sub{padding-left:14px}
 .bootbox .cmsg{font-weight:700;font-size:1.05rem;margin:4px 0}
 .bootbox .csub{color:#c3c6cc;font-size:.88rem;line-height:1.7}
 .bootbox .btn{background:#2b2f38;color:#f1f1f1;border-color:#4a4f5a}
+#hhome{cursor:pointer}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px}
 .top h1{font-size:1.1rem;margin:0;letter-spacing:.03em;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;writing-mode:horizontal-tb}
 .top .acct{position:relative;flex:0 0 auto}
 .acct-btn{white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.okcorner{position:absolute;top:6px;right:8px;border:0;background:none;cursor:pointer;font-size:.95rem;opacity:.35;padding:2px;line-height:1}
+.okcorner:hover,.okcorner:focus-visible{opacity:.8}
+.okfloat{position:fixed;left:10px;bottom:10px;border:0;background:none;cursor:pointer;font-size:1rem;opacity:.15;padding:4px;z-index:20;line-height:1}
+.okfloat:hover,.okfloat:focus-visible{opacity:.6}
 .acct-menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;min-width:200px;z-index:30;display:flex;flex-direction:column;gap:8px;font-size:.9rem;white-space:nowrap}
 .acct-menu .lk{text-align:left}
 #tog{flex:0 0 auto;white-space:nowrap}
@@ -89,6 +94,15 @@ aside .sub{padding-left:14px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.sm{padding:4px 10px;font-size:.84rem}
 .btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
+.htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.hth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.htt{font-weight:700;font-size:1.02rem;color:inherit;text-decoration:none}a.htt:hover{color:var(--accent,#1f4e79);text-decoration:underline}
+.hchips{display:flex;flex-wrap:wrap;gap:6px}
+.hchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font:inherit;font-size:.85rem;cursor:pointer;color:inherit}
+.hchip:hover{border-color:var(--accent);background:var(--accent-soft)}.hchip .c{color:var(--muted);font-size:.78rem}.hchip.dim{opacity:.55}
+.clog{font-size:.8rem;color:var(--muted);margin:4px 2px 12px;padding:6px 10px;border:1px dashed var(--line);border-radius:10px;max-width:560px}
+.clog summary{cursor:pointer}.clog b{color:var(--ink)}.clrow{margin-top:6px;line-height:1.6}.clrow .note{margin-left:6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);margin-bottom:12px}
 .drop{border:1.5px dashed var(--line);border-radius:14px;background:var(--card);padding:18px;text-align:center;margin-bottom:12px}
 .drop.over{border-color:var(--accent);background:var(--accent-soft)}
@@ -337,7 +351,7 @@ ul.optl.show li.mywrong{color:var(--bad)}
   <div class="top">
     <button class="btn sm hidden" id="tog" aria-label="收合或展開目錄">☰ 目錄</button>
     <button class="btn sm hidden" id="back" aria-label="返回上一頁" title="返回上一頁（也可用瀏覽器的返回鍵）" disabled>← 返回</button>
-    <h1>鑑識特考資料庫</h1>
+    <h1 id="hhome" title="回到首頁">鑑識特考資料庫</h1>
     <div class="net hidden" id="net"><button class="netbtn" id="netBtn" aria-expanded="false" aria-label="連線狀態" title="連線狀態"><span class="dot" id="netDot"></span><span class="nett" id="netTxt">檢查中</span></button><div class="netpop hidden" id="netPop" role="dialog" aria-label="連線狀態"></div></div>
     <button class="btn sm hidden" id="fsbtn" title="全螢幕檢視" aria-label="全螢幕檢視">⛶<span class="fst"> 全螢幕</span></button>
     <div class="acct hidden" id="acct"><button class="btn sm acct-btn" id="acctBtn" aria-expanded="false">帳號 ▾</button><div class="acct-menu hidden" id="who"></div></div>
@@ -1480,6 +1494,7 @@ $('#side').addEventListener('click',e=>{const sm=e.target.closest('summary.subh'
 $('#side').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sk){S.sideOpen[d.dataset.sk]=d.open;saveSide();}},true);
 $('#side').addEventListener('click',e=>{const b=e.target.closest('[data-sall]');if(!b)return;const v=b.dataset.sall==='1';$('#side').querySelectorAll('details[data-sk]').forEach(d=>{d.open=v;S.sideOpen[d.dataset.sk]=v;});saveSide();});
 $('#tog').onclick=()=>$('#app').classList.toggle('collapsed');
+$('#hhome').onclick=()=>{if(!ME||!S.files)return;shell(true);S.route={v:'home'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);};
 $('#acctBtn').onclick=e=>{e.stopPropagation();const h=$('#who').classList.toggle('hidden');$('#acctBtn').setAttribute('aria-expanded',String(!h));};
 document.addEventListener('click',e=>{if(!e.target.closest('#acct')){$('#who').classList.add('hidden');$('#acctBtn').setAttribute('aria-expanded','false');}});
 $('#scrim').onclick=()=>$('#app').classList.add('collapsed');
@@ -1507,14 +1522,34 @@ function vHome(m){
   let h=!ME.is_admin?'':'<div class="drop" id="drop"><div><b>拖曳考卷（ZIP、PDF、JPG、PNG）或參考答案檔（.json）到這裡</b>，或 <button class="btn primary sm" id="pick">選擇檔案</button></div><div class="note" style="margin-top:6px">上傳 PDF、JPG、PNG或 ZIP 壓縮檔</div><div id="progwrap" class="hidden"><div id="progtxt" class="note" style="margin-top:8px"></div><div class="prog"><i id="progbar"></i></div></div><div class="note" style="margin-top:6px">你是管理者：上傳的考卷會存進共用題庫，所有人都看得到。</div></div>';
   if(!S.files.length){m.innerHTML=h+'<div class="card note">'+(ME.is_admin?'題庫還沒有考卷，請上傳 ZIP、PDF 或圖片檔。':'題庫還沒有考卷，請等管理者上傳。')+'</div>';bindDrop();return;}
   h+='<div class="card"><div class="stats"><span>檔案 <b>'+S.files.length+'</b></span><span>題目 <b>'+qn+'</b></span><span>已歸類科 <b>'+inc+'</b></span><span>跨類科 <b>'+multi+'</b></span>'+(ME.is_admin?'<span>待手動分類 <b>'+manualList().length+'</b></span>':'')+'<span>我已作答 <b>'+Object.keys(S.prac.res).length+'</b> 題</span><span>錯題本 <b>'+Object.keys(S.prac.wrong).length+'</b></span><a class="lk" data-go="mine">各類科正確率 →</a></div></div>';
-  h+='<div class="card"><h2 class="pg">科目</h2><ul class="rows">';
-  for(const [k,fs] of g){const yrs=[...new Set(fs.map(f=>f.meta.year).filter(Boolean))].sort((a,b)=>b-a);const n=fs.reduce((a,f)=>a+f.qids.length,0);
-    h+='<li><div class="nm"><a data-go="subj" data-k="'+esc(k)+'">'+esc(k)+'</a>'+markHTML(k)+''+(k===UNSUB?' <span class="tag warn">請到匯入紀錄指定科目</span>':'')+'<div class="meta">'+(yrs.length?yrs.length+' 個年度（'+yrs[yrs.length-1]+'–'+yrs[0]+'）':'尚無檔案')+'・'+n+' 題</div></div>'+(n?'<button class="btn sm" data-go="set" data-kind="subj" data-k="'+esc(k)+'" data-mode="quiz">刷題</button>':'')+'</li>';}
-  h+='</ul></div><div class="card"><h2 class="pg">類科</h2><ul class="rows">';
-  for(const n of ALL_CATS){const c=cc.get(n);h+='<li><div class="nm"><a data-go="set" data-kind="cat" data-k="'+esc(n)+'">'+esc(n)+'</a><div class="meta">'+c+' 題'+(GEN_CATS.includes(n)?'・依科目歸類':'')+'</div></div>'+(c?'<button class="btn sm" data-go="set" data-kind="cat" data-k="'+esc(n)+'" data-mode="quiz">刷題</button>':'')+'</li>';}
-  h+='</ul></div>';
+  h+=homeTiles(g,cc)+changelogHTML();
   m.innerHTML=h;bindDrop();bindGo(m);
 }
+/* 首頁：把目錄的幾大欄位做成方塊 */
+function homeTiles(g,cc){
+  const chip=(t,n,attrs)=>'<button class="hchip'+(n===0?' dim':'')+'" '+attrs+'><span>'+esc(t)+'</span>'+(n!==undefined&&n!==null?'<span class="c">'+n+'</span>':'')+'</button>';
+  const cat=(n,t)=>chip(t||n,cc.get(n),'data-go="set" data-kind="cat" data-k="'+esc(n)+'"');
+  const tile=(ic,t,go,sub,body)=>'<div class="htile"><div class="hth">'+(go?'<a class="htt" href="#" '+go+'>'+ic+' '+esc(t)+' →</a>':'<span class="htt">'+ic+' '+esc(t)+'</span>')+'<span class="note">'+sub+'</span></div><div class="hchips">'+body+'</div></div>';
+  const gq=k=>grpQs(k).length;
+  let x='';
+  const subs=[...g].map(([k,fs])=>chip(k,fs.reduce((a,f)=>a+f.qids.length,0),'data-go="subj" data-k="'+esc(k)+'"')).join('');
+  x+=tile('📚','科目','',g.size+' 個科目',subs);
+  x+=tile('🔬','鑑識類科','data-go="grp" data-k="fcat"',gq('fcat')+' 題',CAT_NAMES.map(n=>cat(n)).join(''));
+  x+=tile('👮','警察情境・警察法規類科','data-go="grp" data-k="pcat"',gq('pcat')+' 題',POL_CATS.map(n=>cat(n)).join('')+chip('📰 時事分析',(S.mats||[]).filter(isNews).length,'data-go="news"')+chip('📋 作業程序',(S.mats||[]).filter(isSop).length,'data-go="sop"'));
+  x+=tile('🕵️','犯罪偵查類科','data-go="grp" data-k="ccat"',gq('ccat')+' 題',CI_CATS.filter(n=>n!=='犯罪偵查').map(n=>cat(n,n.replace('犯偵・',''))).join(''));
+  const gc=GEN_CATS.filter(c=>c!=='犯罪偵查');
+  x+=tile('📖','一般科目類科','data-go="grp" data-k="gcat"',gq('gcat')+' 題',gc.map(n=>cat(n)).join(''));
+  x+=tile('✍️','練習與統計','',Object.keys(S.prac.res).length+' 題已作答',chip('錯題本',Object.keys(S.prac.wrong).filter(id=>S.questions.some(q=>q.qid===id)).length,'data-go="set" data-kind="wrong"')+chip('我的作答紀錄',null,'data-go="hist"')+chip('我的作答統計',null,'data-go="mine"')+chip('匿名統計',null,'data-go="stats"'));
+  if(ME.is_admin)x+=tile('🛠️','管理','','',chip('待手動分類',manualList().length,'data-go="set" data-kind="manual"')+chip('匯入紀錄',null,'data-go="files"')+chip('使用者管理',null,'data-go="users"')+chip('審閱投稿',null,'data-go="review"')+chip('問題回報',null,'data-go="reports"'));
+  return '<div class="hgrid">'+x+'</div>';
+}
+/* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
+const CHANGELOG=[
+  {v:'1.0.0',d:'2026-12-29',t:'正式版：題庫匯入與自動切題、鑑識／警察情境／犯罪偵查／一般科目分類與總覽、精準搜尋、刷題與錯題本、參考答案與投稿、時事分析與作業程序、附件線上預覽、帳號審核與允許名單、大頭貼、擁有者金鑰、連線狀態與等待畫面、首頁方塊與更新日誌。'}
+];
+const APP_VER=CHANGELOG[0].v;
+function changelogHTML(){const c=CHANGELOG[0];
+  return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary>'+CHANGELOG.map(x=>'<div class="clrow"><b>ver.'+esc(x.v)+'</b><span class="note">'+esc(x.d)+'</span><div>'+esc(x.t)+'</div></div>').join('')+'</details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
 function bindDrop(){
   const dz=$('#drop');if(!dz)return;$('#pick').onclick=()=>$('#file').click();
@@ -2581,14 +2616,14 @@ function showLogin(){
 function showPending(p,user){
   shell(false);$('#acct').classList.add('hidden');
   $('#main').innerHTML='<div class="card login"><h2 class="pg">等待管理者審核</h2><p class="note">你的資料已送出，管理者批准後就可以使用題庫。</p><div class="dprev" style="text-align:left">學號：'+esc(p.student_id)+'<br>姓名：'+esc(p.name)+'<br>信箱：'+esc(user.email||'')+'</div><p class="note">如果學號或姓名填錯，可以修改後重新送出。</p><div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="pchk">重新檢查</button><button class="btn" id="pedit">修改學號姓名</button><button class="btn" id="pout2">登出</button></div></div>';
-  $('#pchk').onclick=()=>afterLogin(user);$('#main .login').insertAdjacentHTML('beforeend','<div style="margin-top:12px"><button class="lk note" id="okey2" title="擁有者金鑰" aria-label="擁有者金鑰">🔑</button></div>');$('#okey2').onclick=()=>ownerKeyDialog(user);$('#pedit').onclick=()=>showProfile(p,user);
+  $('#pchk').onclick=()=>afterLogin(user);$('#main .login').insertAdjacentHTML('beforeend','<button class="okfloat" id="okey2" title="擁有者金鑰" aria-label="擁有者金鑰">🔑</button>');$('#okey2').onclick=()=>ownerKeyDialog(user);$('#pedit').onclick=()=>showProfile(p,user);
   $('#pout2').onclick=async()=>{await SB.auth.signOut();location.reload();};
 }
 function showProfile(p,user){
   const editing=!!(ME&&p&&p.student_id&&p.name);   // 從「修改資料」進來
   let av=p&&p.avatar&&AVATARS[p.avatar]?p.avatar:(editing?null:'cry');
   shell(false);
-  $('#main').innerHTML='<div class="card login">'+(editing?'<div style="text-align:left;margin:-4px 0 6px"><button class="btn sm" id="pback">← 返回</button></div>':'')+'<h2 class="pg">'+(editing?'修改資料':'填寫基本資料')+'</h2><p class="note">'+esc(user.email||'')+'</p>'+(p&&p.student_id&&p.approved!==false&&!p.is_admin?'<p class="note warn">修改學號或姓名後需要管理者重新審核（在允許名單內則自動通過）；只換大頭貼不需要審核。</p>':'')
+  $('#main').innerHTML='<div class="card login">'+(editing?'<div style="text-align:left;margin:-4px 0 6px"><button class="btn sm" id="pback">← 返回</button></div>':'')+'<h2 class="pg">'+(editing?'修改資料':'填寫基本資料')+'</h2><p class="note">'+esc(user.email||'')+'</p>'+(p&&p.student_id&&p.approved!==false&&!p.is_admin?'<p class="note warn">修改學號或姓名後需等待管理員審核。</p>':'')
    +'<div class="avsel"><div style="margin:6px 0">'+avImg(av,72,'avcur')+'</div>'+avPicker(av)+'</div>'
    +'<label>學號（6 位數字）<input id="sid" value="'+esc(p&&p.student_id||'')+'" autocomplete="off" inputmode="numeric" maxlength="6" pattern="[0-9]{6}"></label><label>姓名<input id="snm" value="'+esc(p&&p.name||'')+'" autocomplete="name"></label><div class="err" id="perr"></div><div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="psave">'+(editing?'儲存':'送出')+'</button>'+(editing?'<button class="btn" id="pcancel">取消</button>':'<button class="btn" id="pout">登出</button>')+'</div></div>';
   const clr=()=>{$('#perr').textContent='';};$('#sid').oninput=()=>{const i=$('#sid');i.value=i.value.replace(/[^0-9]/g,'').slice(0,6);clr();};$('#snm').oninput=clr;
@@ -2617,11 +2652,11 @@ async function afterLogin(user){
   if(!error)await loadAvatars();
   if(error&&/approved/.test(error.message)){({data:p,error}=await SB.from('profiles').select('id,email,student_id,name,is_admin,banned').eq('id',user.id).maybeSingle());if(p)p.approved=true;}   // 尚未執行 v10
   if(error){$('#main').innerHTML='<div class="card login"><div class="err">讀取帳號資料失敗：'+esc(error.message)+'</div><div class="note">請確認已在 Supabase 執行 setup.sql。</div></div>';return;}
-  if(p&&p.banned){shell(false);$('#acct').classList.add('hidden');$('#main').innerHTML='<div class="card login"><h2 class="pg">帳號已停用</h2><p class="note">'+esc(user.email||'')+' 已被管理者停用，暫時無法使用題庫。如有疑問請聯絡管理者。</p><button class="btn" id="bout">登出</button><div style="margin-top:12px"><button class="lk note" id="okey3" title="擁有者金鑰" aria-label="擁有者金鑰">🔑</button></div></div>';$('#bout').onclick=async()=>{await SB.auth.signOut();location.reload();};$('#okey3').onclick=()=>ownerKeyDialog(user);return;}
+  if(p&&p.banned){shell(false);$('#acct').classList.add('hidden');$('#main').innerHTML='<div class="card login"><h2 class="pg">帳號已停用</h2><p class="note">'+esc(user.email||'')+' 已被管理者停用，暫時無法使用題庫。如有疑問請聯絡管理者。</p><button class="btn" id="bout">登出</button><button class="okfloat" id="okey3" title="擁有者金鑰" aria-label="擁有者金鑰">🔑</button></div>';$('#bout').onclick=async()=>{await SB.auth.signOut();location.reload();};$('#okey3').onclick=()=>ownerKeyDialog(user);return;}
   if(!p||!p.student_id||!p.name){showProfile(p,user);return;}
   if(p.approved===false&&!p.is_admin){showPending(p,user);return;}
   ME=p;shell(true);
-  $('#who').innerHTML='<div><b>'+esc(p.name)+'</b></div><div class="note">學號 '+esc(p.student_id)+'</div>'+(p.is_owner?'<div><span class="tag own">👑 擁有者</span></div>':p.is_admin?'<div><span class="tag ok">管理者</span></div>':'')+'<button class="lk" id="edp">修改資料</button><button class="lk" id="rpt">回報問題</button><button class="lk" id="okey" title="擁有者金鑰" aria-label="擁有者金鑰">🔑</button><button class="lk" id="out">登出</button>';
+  $('#who').innerHTML='<div><b>'+esc(p.name)+'</b></div><div class="note">學號 '+esc(p.student_id)+'</div>'+'<button class="okcorner" id="okey" title="擁有者金鑰" aria-label="擁有者金鑰">🔑</button>'+(p.is_owner?'<div><span class="tag own">👑 擁有者</span></div>':p.is_admin?'<div><span class="tag ok">管理者</span></div>':'')+'<button class="lk" id="edp">修改資料</button><button class="lk" id="rpt">回報問題</button><button class="lk" id="out">登出</button>';
   $('#acct').classList.remove('hidden');$('#acctBtn').innerHTML=avImg(p.avatar,24)+'<span>'+esc(p.name||'帳號')+' ▾</span>';
   $('#out').onclick=async()=>{await SB.auth.signOut();location.reload();};
   $('#edp').onclick=()=>{$('#who').classList.add('hidden');$('#acctBtn').setAttribute('aria-expanded','false');showProfile(p,user);};
@@ -2648,13 +2683,13 @@ function imgToAvatar(file){return new Promise((res,rej)=>{const u=URL.createObje
   const top=im.height>im.width*1.15?0:(im.height-sz)/2;c.getContext('2d').drawImage(im,(im.width-sz)/2,top,sz,sz,0,0,160,160);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.85));};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('無法讀取這張圖片'));};im.src=u;});}
 function avAdminHTML(){
   if(S.avTbl===false)return '<div class="card note"><b>可選頭貼</b>：尚未啟用，請在 Supabase 執行 update_v14_頭貼管理與擁有者金鑰.sql。</div>';
-  return '<div class="card"><h3 class="pg" style="margin-top:0">可選頭貼</h3><div class="note">使用者在「填寫／修改資料」時可以選擇這些頭貼。內建的 6 張不能刪除；刪除新增的頭貼後，正在使用的人會改顯示預設頭像。</div>'
-   +'<div class="avadm">'+Object.entries(AVATARS).map(([k,a])=>'<div class="avitem"><img class="av" src="'+a.src+'" width="56" height="56" alt=""><div class="note">'+esc(a.n||'自訂')+'</div>'+(a.custom?'<button class="lk danger" data-avdel="'+k+'">刪除</button>':'<span class="note">內建</span>')+'</div>').join('')+'</div>'
-   +'<div class="prow" style="margin-top:8px"><input id="avname" placeholder="名稱（選填）" maxlength="20" style="width:12em"><label class="btn sm">選擇圖片新增<input type="file" id="avfile" accept="image/*" hidden></label><span class="note" id="avmsg"></span></div></div>';}
+  return '<div class="card"><h3 class="pg" style="margin-top:0">可選頭貼</h3><div class="note">使用者在「填寫／修改資料」時可以選擇這些頭貼。內建的頭貼不能刪除；刪除新增的頭貼後，正在使用的人會改顯示預設頭像。</div>'
+   +'<div class="avadm">'+Object.entries(AVATARS).map(([k,a])=>'<div class="avitem"><img class="av" src="'+a.src+'" width="56" height="56" alt="">'+(a.custom?'<button class="lk danger" data-avdel="'+k+'">刪除</button>':'')+'</div>').join('')+'</div>'
+   +'<div class="prow" style="margin-top:8px"><label class="btn sm">選擇圖片新增<input type="file" id="avfile" accept="image/*" hidden></label><span class="note" id="avmsg"></span></div></div>';}
 function bindAvAdmin(m){const f=m.querySelector('#avfile');if(!f)return;
   f.onchange=async()=>{const file=f.files[0];if(!file)return;const msg=m.querySelector('#avmsg');msg.textContent='處理中…';
     try{const src=await imgToAvatar(file);const key='c_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-      const {error}=await SB.from('avatars').insert({key,name:m.querySelector('#avname').value.trim(),src});if(error)throw error;
+      const {error}=await SB.from('avatars').insert({key,src});if(error)throw error;
       await loadAvatars();toast('已新增頭貼');render();}catch(e){msg.textContent='新增失敗：'+(e.message||e);}};
   m.querySelectorAll('[data-avdel]').forEach(b=>b.onclick=async()=>{const k=b.dataset.avdel;if(!(await askConfirm('確定刪除這個頭貼？正在使用的人會改顯示預設頭像。')))return;
     const {error}=await SB.from('avatars').delete().eq('key',k);if(error){toast('刪除失敗：'+error.message);return;}await loadAvatars();toast('已刪除頭貼');render();});}
