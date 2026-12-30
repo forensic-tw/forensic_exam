@@ -119,15 +119,17 @@ aside .sub{padding-left:14px}
 #tour{position:fixed;inset:0;z-index:199}
 .tcard{position:fixed;z-index:201;background:var(--card);color:var(--ink);border-radius:14px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.25);max-width:calc(100vw - 24px)}
 .tcard.center{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 24px))}
-.tcard h3{margin:2px 0 6px;font-size:1.05rem}.tcard .tdesc{margin:0 0 12px;line-height:1.7;font-size:.92rem}
+.tcard h3{margin:2px 40px 6px 0;font-size:1.05rem}.tcard .tdesc{margin:0 0 12px;line-height:1.7;font-size:.92rem}
 .tact{display:flex;justify-content:space-between;gap:8px}
 .tbody{display:flex;gap:12px;align-items:flex-end}.ttext{flex:1;min-width:0}
 .tgif{width:96px;height:96px;flex:none;object-fit:contain;border-radius:10px;margin-bottom:12px}
 .tcard.center.wide{width:min(460px,calc(100vw - 24px))}
 @media (max-width:420px){.tgif{width:72px;height:72px}}
-.tskip{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:202;background:#fff!important;color:#1f2328!important;border:1.5px solid #fff!important;font-weight:600;box-shadow:0 3px 14px rgba(0,0,0,.35);opacity:1}
-.tskip:hover{background:#f1f4f8!important}
-@media (max-width:600px){.tskip{padding:10px 18px;font-size:1rem;border-radius:999px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom))}}
+.tskip{position:fixed;right:16px;bottom:max(20px,calc(12px + env(safe-area-inset-bottom)));z-index:202;display:inline-flex;align-items:center;gap:6px;background:#1f4e79!important;color:#fff!important;border:2px solid #fff!important;font-weight:700;font-size:.95rem;padding:9px 16px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.45);opacity:1!important}
+.tskip:hover{background:#163a5c!important}.tskip .ic{width:16px;height:16px}
+@media (max-width:600px){.tskip{font-size:1.02rem;padding:11px 20px;right:14px;bottom:max(28px,calc(18px + env(safe-area-inset-bottom)))}}
+html.standalone .tskip{bottom:max(40px,calc(24px + env(safe-area-inset-bottom)))}
+.tcard .tclose{position:absolute;top:8px;right:8px;border:0;background:none;color:var(--muted);font-size:.8rem;cursor:pointer;padding:4px 6px}
 @media (prefers-reduced-motion:reduce){.tspot{transition:none}}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
@@ -352,6 +354,8 @@ ul.optl.show li.mywrong{color:var(--bad)}
 .pvhead{display:flex;align-items:center;gap:6px}.pvhead .sp{flex:1}.pvname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pvbody{flex:1;overflow:auto;background:#e9e7e2;border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:safe center;gap:10px}
 .pvpage,.pvimg{flex:none}
+.pvbody.nv{padding:0;background:#fff;position:relative;display:block}.nvframe{width:100%;height:100%;border:0;display:block}
+.nvhint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80%;text-align:center;pointer-events:none}
 .pvpage{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);max-width:100%}
 .pvdoc{background:#fff;color:#222;padding:28px 32px;max-width:820px;width:100%;line-height:1.7}.pvdoc img{max-width:100%}.pvdoc table{border-collapse:collapse}.pvdoc td,.pvdoc th{border:1px solid #bbb;padding:4px 6px}
 .pvimg{max-width:100%;background:#fff}.pvtxt{background:#fff;padding:16px;white-space:pre-wrap;width:100%;margin:0;font-size:.9rem}
@@ -1620,7 +1624,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.4.4',d:'2026-12-30',t:'功能導覽的「略過教學」按鈕改為白底粗體並加大，手機上更容易看見。'};
+const CHANGELOG={v:'1.5.0',d:'2026-12-30',t:'補充資料、時事分析、作業程序可附上 Notion 筆記連結（需先在 Notion 發布）；點「Notion 筆記」即在網站內嵌入檢視，可全螢幕，畫面上不顯示網址。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -2022,6 +2026,21 @@ function askConfirm(title,msg,ok){return new Promise(res=>{const old=$('#cdlg');
   setTimeout(()=>{const b=d.querySelector('[data-no]');if(b)b.focus();},0);});}
 /* 線上預覽附件（警察情境、犯罪偵查、時事分析、作業程序的補充資料）：PDF／Word／圖片／文字檔 */
 const canPrev=p=>isTagSec(p)||POL_CATS.includes(p.cat)||CI_CATS.includes(p.cat)||CI_SUBJ.has(p.cat)||p.cat==='警察情境';
+/* Notion：只接受發布後的 notion.site 網址，轉成嵌入用網址；畫面上不顯示網址 */
+function notionEmbed(u){try{const x=new URL(String(u).trim());if(!/(^|\.)notion\.site$/i.test(x.hostname))return '';
+  if(/^\/ebd\//.test(x.pathname))return x.origin+x.pathname;const m=(x.pathname+x.search).match(/([0-9a-f]{32})(?![0-9a-f])/i)||x.pathname.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+  return m?x.origin+'/ebd/'+m[1].replace(/-/g,''):'';}catch(e){return '';}}
+function notionView(url,title){
+  const old=$('#pvdlg');if(old)old.remove();
+  const d=document.createElement('div');d.id='pvdlg';d.className='mask';
+  d.innerHTML='<div class="dlg pvbox" role="dialog" aria-modal="true" aria-label="Notion 筆記"><div class="pvhead"><b class="pvname">'+esc(title||'Notion 筆記')+'</b><span class="sp"></span><button class="btn sm" data-pvfs>'+ic('max')+' 全螢幕</button><button class="btn sm" data-pvx>關閉</button></div><div class="pvbody nv"><iframe class="nvframe" title="Notion 筆記" referrerpolicy="no-referrer" allow="clipboard-write" loading="lazy"></iframe><div class="note nvhint">若畫面一直空白，表示這頁尚未在 Notion 發布，或已被取消發布，請聯絡上傳者或管理者。</div></div></div>';
+  document.body.appendChild(d);const box=d.querySelector('.pvbox'),fsb=d.querySelector('[data-pvfs]'),fr=d.querySelector('iframe');
+  fr.addEventListener('load',()=>{const h=d.querySelector('.nvhint');if(h)h.classList.add('hidden');});fr.src=url;
+  const setFs=on=>{box.classList.toggle('pvfull',on);d.classList.toggle('pvfullmask',on);fsb.innerHTML=on?ic('min')+' 結束全螢幕':ic('max')+' 全螢幕';try{if(on&&!fsEl())fsReq(box);else if(!on&&fsEl())fsExit();}catch(e){}};
+  const done=()=>{if(fsEl())try{fsExit();}catch(e){}d.remove();document.removeEventListener('keydown',key);};
+  const key=e=>{if(e.key==='Escape'){if(box.classList.contains('pvfull'))setFs(false);else done();}};document.addEventListener('keydown',key);
+  d.addEventListener('contextmenu',e=>e.preventDefault());
+  d.onclick=e=>{if(e.target.closest('[data-pvfs]'))setFs(!box.classList.contains('pvfull'));else if(e.target===d||e.target.closest('[data-pvx]'))done();};}
 async function previewShared(f){
   const name=f.name||'附件',ext=(name.split('.').pop()||'').toLowerCase();
   const old=$('#pvdlg');if(old)old.remove();
@@ -2275,7 +2294,7 @@ function postHTML(p,kind){
   if(p.body)h+='<div class="pbody'+(long?' clip':'')+'">'+esc(p.body)+'</div>'+(long?'<button class="lk" data-pmore>展開全文</button>':'');
   if(kind==='m'&&isTagSec(p)&&p.analysis)h+='<details class="anwrap"><summary>資料分析</summary>'+anHTML(p.analysis.upd===undefined?Object.assign({},p.analysis,{upd:detectUpd((p.title||'')+'\n'+(p.files||[]).map(f=>f.name||'').join('\n')+'\n'+(p.file_name||''),p.body||'')}):p.analysis,false)+(ME.is_admin&&S.matV8?'<button class="lk" data-reana="'+p.id+'">重新分析附件</button>':'')+'</details>';
   const pv=kind==='m'&&canPrev(p);
-  h+='<div class="pact">'+(kind==='m'&&p.files&&p.files.length?p.files.map((f,i)=>'<span class="fgrp"><button class="btn sm" data-pfdl="'+p.id+'|'+i+'">'+ic('clip')+' '+esc(f.name||'附件')+'</button>'+(pv?'<button class="btn sm" data-pfpv="'+p.id+'|'+i+'" title="線上預覽">'+ic('eye')+' 預覽</button>':'')+'</span>').join(''):(p.file_path?'<span class="fgrp"><button class="btn sm" data-pdl="'+kind+'|'+p.id+'">附件：'+esc(p.file_name||'下載')+'</button>'+(pv?'<button class="btn sm" data-pfpv="'+p.id+'|-1" title="線上預覽">'+ic('eye')+' 預覽</button>':'')+'</span>':''));
+  h+='<div class="pact">'+(kind==='m'&&p.files&&p.files.length?p.files.map((f,i)=>f.notion?'<span class="fgrp"><button class="btn sm" data-pnotion="'+p.id+'|'+i+'">'+ic('book')+' Notion 筆記</button></span>':'<span class="fgrp"><button class="btn sm" data-pfdl="'+p.id+'|'+i+'">'+ic('clip')+' '+esc(f.name||'附件')+'</button>'+(pv?'<button class="btn sm" data-pfpv="'+p.id+'|'+i+'" title="線上預覽">'+ic('eye')+' 預覽</button>':'')+'</span>').join(''):(p.file_path?'<span class="fgrp"><button class="btn sm" data-pdl="'+kind+'|'+p.id+'">附件：'+esc(p.file_name||'下載')+'</button>'+(pv?'<button class="btn sm" data-pfpv="'+p.id+'|-1" title="線上預覽">'+ic('eye')+' 預覽</button>':'')+'</span>':''));
   const own=kind==='a'&&S.mine&&S.mine.has(p.id);
   if(ME.is_admin)h+=(p.reviewed?'':'<button class="btn sm" data-prev="'+kind+'|'+p.id+'">標記已審閱</button>')+'<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">編輯</button><button class="btn sm" data-pdel="'+kind+'|'+p.id+'">刪除</button>';
   else if(own)h+='<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">修改我的答案</button>';
@@ -2359,6 +2378,7 @@ function newBoxHTML(kind,ctx,sec){
   h+='<label class="fl">標題（必填）<input class="pin" data-f="title" value="'+esc(st.title||'')+'" placeholder="'+(kind==='s'?'例如：取締酒後駕車作業程序':news?'例如：高檢署要求重大毒品案件溯源斷根、暫不發布新聞':'例如：警察職權行使法第 6～8 條')+'"></label>';
   if(!news)h+='<label class="fl">欄目<select data-f="section">'+MAT_SECTIONS.map(x=>'<option'+((st.section||sec||'一般資料')===x?' selected':'')+'>'+x+'</option>').join('')+'</select></label>';
   h+='<label class="fl">說明或整理重點<textarea class="pta" data-f="body" placeholder="'+(kind==='s'?'適用情境、流程重點、修正日期、與考試的關聯…':news?'摘要、與考試的關聯、可能的出題方向…':(sec==='法條'?'條文內容或重點整理':'內容說明或整理重點'))+'">'+esc(st.body||'')+'</textarea></label>';
+  h+='<label class="fl">Notion 筆記連結（選填，需先在 Notion 發布）<input class="pin" data-f="notion" type="url" inputmode="url" placeholder="https://xxx.notion.site/…" value="'+esc(st.notion||'')+'"></label>';
   h+='<div class="fl">附件（可多個，每個 20 MB 以內）<div class="nbfiles">'+st.files.map((f,i)=>'<span class="fchip">'+esc(f.name)+' <button class="lk" data-nbrm="'+i+'" aria-label="移除">'+ic('x')+'</button></span>').join('')+'<label class="btn sm">選擇檔案<input type="file" multiple data-nbfile hidden></label></div></div>';
   if(news){
     h+='<label class="fl">更新時間（留空則自動偵測）<input type="date" class="pin" data-f="upd" value="'+esc(st.updU||'')+'" style="max-width:220px"></label>';
@@ -2369,7 +2389,7 @@ function newBoxHTML(kind,ctx,sec){
   h+='<div class="err"></div><div class="pact"><button class="btn sm primary" data-nbsubmit>送出</button>'+(news?'<button class="btn sm" data-nbana>重新分析</button>':'')+'</div></div>';
   return h;
 }
-function nbSync(box){const st=S.nb;const g=f=>{const e=box.querySelector('[data-f='+f+']');return e?e.value:undefined;};st.title=g('title')??st.title;st.body=g('body')??st.body;const sec=g('section');if(sec)st.section=sec;const ud=g('upd');if(ud!==undefined){st.updU=ud;if(st.an){if(ud)st.an.updU=ud;else delete st.an.updU;}}const r=box.querySelector('input[name=nb-an]:checked');if(r)st.anon=r.value==='1';}
+function nbSync(box){const st=S.nb;const g=f=>{const e=box.querySelector('[data-f='+f+']');return e?e.value:undefined;};st.title=g('title')??st.title;st.body=g('body')??st.body;const sec=g('section');if(sec)st.section=sec;const nu=g('notion');if(nu!==undefined)st.notion=nu.trim();const ud=g('upd');if(ud!==undefined){st.updU=ud;if(st.an){if(ud)st.an.updU=ud;else delete st.an.updU;}}const r=box.querySelector('input[name=nb-an]:checked');if(r)st.anon=r.value==='1';}
 function bindNewBox(root){
   root.querySelectorAll('[data-nbopen]').forEach(b=>b.onclick=()=>{S.nbOpen=b.dataset.nbopen;S.nb={files:[],tags:[],an:null,busy:false};const ctx=b.dataset.nbopen.split('|')[1];if('ns'.includes(b.dataset.nbopen[0])&&POL_CATS.includes(ctx))S.nb.tags=[ctx];render();});
   const box=root.querySelector('[data-nbform]');if(!box)return;
@@ -2384,15 +2404,18 @@ function bindNewBox(root){
   box.querySelector('[data-nbsubmit]').onclick=async e=>{nbSync(box);const btn=e.currentTarget,err=box.querySelector('.err');err.textContent='';
     const title=(st.title||'').trim(),body=(st.body||'').trim();
     if(!title){err.textContent='請輸入標題';return;}
-    if(!body&&!st.files.length){err.textContent='請填寫說明或附上檔案';return;}
+    const nurl=st.notion?notionEmbed(st.notion):'';if(st.notion&&!nurl){err.textContent='Notion 連結格式不正確：請貼上發布後的 notion.site 網址';return;}
+    if(!body&&!st.files.length&&!nurl){err.textContent='請填寫說明、附上檔案或 Notion 連結';return;}
+    if(nurl&&!S.matV8){err.textContent='Notion 連結尚未啟用：請管理者執行 update_v8_欄目與時事.sql';return;}
     if(tagged&&!st.tags.length){err.textContent='請至少選一個分類標籤';return;}
     if((st.files.length>1||tagged)&&!S.matV8){err.textContent='多附件、時事分析與作業程序尚未啟用：請管理者執行 update_v8_欄目與時事.sql';return;}
     btn.disabled=true;
     try{
       if(tagged&&!st.an)await nbAnalyze();
       const files=[];for(const [i,f] of st.files.entries()){btn.textContent='上傳附件 '+(i+1)+' / '+st.files.length+'…';const u=await uploadShared(f);files.push({path:u.file_path,name:u.file_name,size:f.size});}
+      if(nurl)files.push({notion:nurl,name:'Notion 筆記'});
       const row={cat:tagged?TS.sec:ctx,title,body:body||null,anonymous:!!st.anon};
-      if(files[0]){row.file_path=files[0].path;row.file_name=files[0].name;}
+      const ff=files.find(f=>f.path);if(ff){row.file_path=ff.path;row.file_name=ff.name;}
       if(S.matV8){row.section=tagged?TS.sec:(st.section||'一般資料');row.files=files;row.tags=tagged?st.tags:[];if(tagged&&st.an)row.analysis=st.an;}
       btn.textContent='送出中…';
       const {error}=await SB.from('materials').insert(row);if(error)throw new Error(error.message);
@@ -2521,10 +2544,11 @@ $('#main').addEventListener('click',async e=>{
   if((b=t.closest('[data-ptoggle]'))){const id=b.dataset.ptoggle,el=document.getElementById(id);if(el){const h=el.classList.toggle('hidden');h?S.openSA.delete(id):S.openSA.add(id);}return;}
   if((b=t.closest('[data-pmore]'))){const bd=b.previousElementSibling;const o=bd.classList.toggle('clip');b.textContent=o?'展開全文':'收合';return;}
   if((b=t.closest('[data-pfpv]'))){const [id,i]=b.dataset.pfpv.split('|');const p=postOf('m',id);const f=+i<0?{path:p.file_path,name:p.file_name}:p.files[+i];previewShared(f);return;}
+  if((b=t.closest('[data-pnotion]'))){const [id,i]=b.dataset.pnotion.split('|');const p=postOf('m',id);notionView(p.files[+i].notion,p.title);return;}
   if((b=t.closest('[data-pfdl]'))){const [id,i]=b.dataset.pfdl.split('|');const p=postOf('m',id),f=p.files[+i];b.disabled=true;try{const {data,error}=await SB.storage.from('shared').download(f.path);if(error)throw error;saveBlob(f.name||'附件',data);}catch(err){toast('下載失敗：'+(err.message||err));}b.disabled=false;return;}
   if((b=t.closest('[data-etag]'))){b.classList.toggle('on');return;}
   if((b=t.closest('[data-reana]'))){const p=postOf('m',b.dataset.reana);b.disabled=true;b.textContent='分析中…';
-    try{let txt=(p.title||'')+'\n'+(p.body||'');for(const f of p.files||[]){const {data,error}=await SB.storage.from('shared').download(f.path);if(error)continue;txt+='\n'+(await fileText(new File([data],f.name||'x')));}
+    try{let txt=(p.title||'')+'\n'+(p.body||'');for(const f of (p.files||[]).filter(f=>f.path)){const {data,error}=await SB.storage.from('shared').download(f.path);if(error)continue;txt+='\n'+(await fileText(new File([data],f.name||'x')));}
       LAWS_CUR=await lawList();const an=analyzeText(txt);an.upd=detectUpd((p.title||'')+'\n'+(p.files||[]).map(f=>f.name||'').join('\n'),txt);if(p.analysis&&p.analysis.updU)an.updU=p.analysis.updU;const {error}=await SB.from('materials').update({analysis:an,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)throw error;p.analysis=an;toast('已重新分析');render();}
     catch(x){toast('分析失敗：'+(x.message||x));b.disabled=false;b.textContent='重新分析附件';}return;}
   if((b=t.closest('[data-relq]'))){S.route={v:'set',kind:'ids',ids:b.dataset.relq.split(','),mode:'quiz',title:'時事相關考古題',sub:'依時事資料中的法規與關鍵字找出的題目。'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);return;}
@@ -2532,7 +2556,7 @@ $('#main').addEventListener('click',async e=>{
   if((b=t.closest('[data-pedit]'))){b.closest('.post').querySelector('.pedit').classList.toggle('hidden');return;}
   if((b=t.closest('[data-prev]'))){const [k,id]=b.dataset.prev.split('|');const {error}=await SB.from(tblOf(k)).update({reviewed:true}).eq('id',id);if(error){toast('操作失敗：'+error.message);return;}postOf(k,id).reviewed=true;render();return;}
   if((b=t.closest('[data-pdel]'))){if(!await askConfirm('確定刪除這則資料？','刪除後無法復原，附件也會一併刪除。'))return;const [k,id]=b.dataset.pdel.split('|');const p=postOf(k,id);b.disabled=true;
-    {const paths=k==='m'&&p.files&&p.files.length?p.files.map(f=>f.path):(p.file_path?[p.file_path]:[]);if(paths.length)await SB.storage.from('shared').remove(paths);}
+    {const paths=k==='m'&&p.files&&p.files.length?p.files.map(f=>f.path).filter(Boolean):(p.file_path?[p.file_path]:[]);if(paths.length)await SB.storage.from('shared').remove(paths);}
     const {error}=await SB.from(tblOf(k)).delete().eq('id',id);if(error){toast('刪除失敗：'+error.message);b.disabled=false;return;}
     if(k==='m')S.mats=S.mats.filter(x=>x.id!==id);else S.sas=S.sas.filter(x=>x.id!==id);toast('已刪除');render();return;}
   if((b=t.closest('[data-psave]'))){const [k,id]=b.dataset.psave.split('|');const box=b.closest('.pedit'),err=box.querySelector('.err');const p=postOf(k,id);
@@ -2544,7 +2568,7 @@ $('#main').addEventListener('click',async e=>{
     if(!upd.body&&!((p.file_path||(p.files&&p.files.length))&&!(rm&&rm.checked))){err.textContent='內容與附件不能都空白';return;}
     b.disabled=true;const {error}=await SB.from(tblOf(k)).update(upd).eq('id',id);
     if(error){err.textContent='儲存失敗：'+error.message;b.disabled=false;return;}
-    if(rm&&rm.checked){const paths=k==='m'&&p.files&&p.files.length?p.files.map(f=>f.path):(p.file_path?[p.file_path]:[]);if(paths.length)await SB.storage.from('shared').remove(paths);if(k==='m')p.files=[];}
+    if(rm&&rm.checked){const paths=k==='m'&&p.files&&p.files.length?p.files.map(f=>f.path).filter(Boolean):(p.file_path?[p.file_path]:[]);if(paths.length)await SB.storage.from('shared').remove(paths);if(k==='m')p.files=[];}
     Object.assign(p,upd);toast('已儲存修改');render();return;}
   if((b=t.closest('[data-pmysave]'))){const id=b.dataset.pmysave,box=b.closest('.pedit'),err=box.querySelector('.err');const body=box.querySelector('[data-f=body]').value.trim();
     if(!body){err.textContent='答案不能空白';return;}
@@ -2835,11 +2859,11 @@ function startTour(auto){
   if(S.route.v!=='home'){S.route={v:'home'};S.quiz=null;render();}
   if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
   const steps=tourSteps();let i=0;const old=$('#tour');if(old)old.remove();
-  const o=document.createElement('div');o.id='tour';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','tourT');
-  o.innerHTML='<div class="tspot"></div><div class="tcard"><div class="tbody"><div class="ttext"><div class="tstep note"></div><h3 id="tourT"></h3><p class="tdesc"></p></div><img class="tgif" alt="" hidden></div><div class="tact"><button class="btn sm" data-tprev>上一步</button><button class="btn sm primary" data-tnext>下一步</button></div></div><button class="btn sm tskip" data-tskip>略過教學</button>';
+  const o=document.createElement('div');o.id='tour';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','tourT');document.body.classList.add('touring');
+  o.innerHTML='<div class="tspot"></div><div class="tcard"><button class="tclose" data-tskip aria-label="略過教學">略過</button><div class="tbody"><div class="ttext"><div class="tstep note"></div><h3 id="tourT"></h3><p class="tdesc"></p></div><img class="tgif" alt="" hidden></div><div class="tact"><button class="btn sm" data-tprev>上一步</button><button class="btn sm primary" data-tnext>下一步</button></div></div><button class="btn sm tskip" data-tskip>'+ic('x')+'略過教學</button>';
   document.body.appendChild(o);
   const spot=o.querySelector('.tspot'),card=o.querySelector('.tcard');
-  const end=()=>{o.remove();removeEventListener('resize',show);document.removeEventListener('keydown',key);tourDone();};
+  const end=()=>{o.remove();document.body.classList.remove('touring');removeEventListener('resize',show);document.removeEventListener('keydown',key);tourDone();};
   function show(){const s=steps[i];let el=s.el&&document.querySelector(s.el);if(el&&!el.getClientRects().length)el=null;
     o.querySelector('.tstep').textContent=(i+1)+' / '+steps.length;o.querySelector('#tourT').textContent=s.t;o.querySelector('.tdesc').textContent=s.d;const g=o.querySelector('.tgif');if(s.gif){g.src=TOUR_GIF[s.gif];g.hidden=false;card.classList.add('wide');}else{g.hidden=true;g.removeAttribute('src');card.classList.remove('wide');}
     o.querySelector('[data-tprev]').style.visibility=i?'visible':'hidden';o.querySelector('[data-tnext]').textContent=i===steps.length-1?'開始使用':'下一步';
