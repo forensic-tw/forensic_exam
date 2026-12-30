@@ -1618,7 +1618,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.4.2',d:'2026-12-30',t:'功能導覽：更新開場文字並加入貓咪動圖，新增上傳時事分析、作業程序與補充資料的說明，保留連線狀態、移除回到首頁一步。'};
+const CHANGELOG={v:'1.4.3',d:'2026-12-30',t:'功能導覽：精簡上傳資料的說明文字。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -2824,7 +2824,7 @@ function tourSteps(){const mob=matchMedia('(max-width:860px)').matches;const st=
   {el:'.hcont',t:'繼續上次練習',d:'上次刷題停在哪裡，按「繼續」就能接著做。'},
   {el:'.htiles',t:'各類科入口',d:'點方塊進入科目列表或類科總覽；「練習與統計」裡有錯題本、我的收藏、作答紀錄與作答統計。'},
   {t:'刷題與收藏',d:'在題目列表右上角切換「條列／刷題」。刷題時可「略過已作答題目」；每題右上角的星號可加入「我的收藏」，補充資料與作業程序也能收藏。'},
-  {t:'上傳時事分析、作業程序與補充資料',d:'在「警察情境」類科的「時事分析」「作業程序」，或各類科題目頁的「補充資料」分頁，按「＋ 新增」即可上傳。可附多個檔案，系統會讀取內容建議分類標籤並偵測更新時間（也可自行修改），發表時可選具名或匿名；附件可以線上預覽。'},
+  {t:'上傳時事分析、作業程序與補充資料',d:'在「警察情境」類科的「時事分析」「作業程序」，或各類科題目頁的「補充資料」分頁，按「＋ 新增」即可上傳。可附多個檔案，發表時可選具名或匿名。'},
   {el:'#net',t:'連線狀態',d:'綠燈代表正常；如果變紅燈，點一下可以看原因與處理方式。'},
   {el:'#acctBtn',t:'帳號選單',d:'在這裡修改資料、更換大頭貼、回報問題，或再次觀看這份導覽。',gif:'happy'}];
   if(ME.is_admin)st.splice(5,0,{el:'#drop',t:'管理者：匯入考卷',d:'把考卷 PDF、Word 或 ZIP 拖進這裡就會自動切題；管理功能都在「管理」方塊與目錄最下方。'});
