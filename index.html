@@ -1606,7 +1606,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.3.3',d:'2026-12-30',t:'資料分析的「更新時間」改以民國年月日顯示。'};
+const CHANGELOG={v:'1.3.4',d:'2026-12-30',t:'投稿與資料不再顯示上傳時間；「更新時間」旁不再標示自動偵測。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -2256,7 +2256,7 @@ function postHTML(p,kind){
   const real=ME.is_admin&&S.authors[kind+p.id];
   const who=p.anonymous?'':(p.author_name||'使用者');
   const long=(p.body||'').length>300;
-  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta">'+avImg(p.author_avatar,20)+(who?'<b>'+esc(who)+'</b>':'')+(kind==='a'&&S.mine&&S.mine.has(p.id)?'<span class="tag ok">我的</span>':'')+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+(kind==='m'?favBtn('m:'+p.id):'')+'</div>';
+  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta">'+avImg(p.author_avatar,20)+(who?'<b>'+esc(who)+'</b>':'')+(kind==='a'&&S.mine&&S.mine.has(p.id)?'<span class="tag ok">我的</span>':'')+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+(kind==='m'?favBtn('m:'+p.id):'')+'</div>';
   if(kind==='m'){h+='<div class="ptitle">'+esc(p.title)+'</div><div class="ptags">'+(p.section&&p.section!=='一般資料'?'<span class="tag type">'+esc(p.section)+'</span>':'')+(p.tags||[]).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+''+'</div>';}
   if(p.body)h+='<div class="pbody'+(long?' clip':'')+'">'+esc(p.body)+'</div>'+(long?'<button class="lk" data-pmore>展開全文</button>':'');
   if(kind==='m'&&isTagSec(p)&&p.analysis)h+='<details class="anwrap"><summary>資料分析</summary>'+anHTML(p.analysis.upd===undefined?Object.assign({},p.analysis,{upd:detectUpd((p.title||'')+'\n'+(p.files||[]).map(f=>f.name||'').join('\n')+'\n'+(p.file_name||''),p.body||'')}):p.analysis,false)+(ME.is_admin&&S.matV8?'<button class="lk" data-reana="'+p.id+'">重新分析附件</button>':'')+'</details>';
@@ -2479,7 +2479,7 @@ function anHTML(an,draft){
   let h='<div class="anbox"><div class="anh">資料分析'+(draft?'（系統建議，可調整標籤）':'')+'</div><ul>';
   h+='<li><b>建議類科</b>：'+(an.scores&&an.scores.length?an.scores.slice(0,4).map(x=>esc(x.c)+'<span class="note">（'+esc(x.hits.slice(0,4).join('、'))+'）</span>').join('；'):'未比對到情境關鍵字，暫列綜合類')+'</li>';
   if(an.laws&&an.laws.length)h+='<li><b>相關法規</b>：'+an.laws.map(esc).join('、')+'</li>';
-  h+='<li><b>更新時間</b>：'+(updOf(an)?esc(rocFull(updOf(an)))+(an.updU?'':'<span class="note">（自動偵測）</span>'):'無')+'</li>';
+  h+='<li><b>更新時間</b>：'+(updOf(an)?esc(rocFull(updOf(an))):'無')+'</li>';
   if(rel.length)h+='<li><b>相關考古題</b>：<button class="lk" data-relq="'+rel.join(',')+'">'+rel.length+' 題，點此刷題</button></li>';
   return h+'</ul></div>';
 }
