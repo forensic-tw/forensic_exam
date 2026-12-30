@@ -296,7 +296,9 @@ img.av{border-radius:50%;object-fit:cover;flex:none;vertical-align:middle;backgr
 .avopt:focus-visible{outline:2px solid var(--acc,#1f4e79);outline-offset:2px}
 .acct-btn{display:inline-flex;align-items:center;gap:6px}
 .post:first-of-type{border-top:0}
-.pmeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.88rem}
+.pmeta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:.76rem;color:var(--muted);float:right;margin:0 0 4px 12px;max-width:60%;justify-content:flex-end}
+.pmeta b{font-weight:500}.pmeta .tag{font-size:.7rem;padding:1px 6px}.post::after{content:"";display:block;clear:both}
+.pmeta .fav{position:static;padding:2px;margin-left:2px}.pmeta .fav .ic{width:16px;height:16px}
 .ptitle{font-weight:700;margin-top:4px}
 .pbody{white-space:pre-wrap;margin-top:4px;font-size:.95rem}
 .pbody.clip{max-height:9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
@@ -629,12 +631,21 @@ function qById(id){if(S.qmapSrc!==S.questions||S.qmapN!==S.questions.length){S.q
 /* ===== 我的收藏 ===== */
 async function loadFav(){S.fav=new Map();try{const {data,error}=await SB.from('favorites').select('qid,created_at');if(error)throw error;S.favDB=true;for(const x of data||[])S.fav.set(x.qid,x.created_at||'');}
   catch(e){S.favDB=false;try{const o=JSON.parse(localStorage.getItem('fav:'+ME.id)||'{}');for(const k in o)S.fav.set(k,o[k]);}catch(_){}}}
-function favStar(q){const on=S.fav&&S.fav.has(q.qid);return '<button type="button" class="fav'+(on?' on':'')+'" data-fav="'+q.qid+'" aria-pressed="'+on+'" aria-label="'+(on?'取消收藏':'收藏')+'">'+ic('star')+'</button>';}
+function favStar(q){return favBtn(q.qid);}
+function favBtn(key){const on=S.fav&&S.fav.has(key);return '<button type="button" class="fav'+(on?' on':'')+'" data-fav="'+esc(key)+'" aria-pressed="'+on+'" aria-label="'+(on?'取消收藏':'收藏')+'">'+ic('star')+'</button>';}
 async function toggleFav(qid){const on=!S.fav.has(qid),t=new Date().toISOString();if(on)S.fav.set(qid,t);else S.fav.delete(qid);
   document.querySelectorAll('[data-fav="'+qid+'"]').forEach(b=>{b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'取消收藏':'收藏');});
   if(S.favDB){const r=on?await SB.from('favorites').insert({qid}):await SB.from('favorites').delete().eq('qid',qid);if(r.error){toast('收藏失敗：'+r.error.message);if(on)S.fav.delete(qid);else S.fav.set(qid,t);render();return;}}
   else{try{localStorage.setItem('fav:'+ME.id,JSON.stringify(Object.fromEntries(S.fav)));}catch(e){}}
-  toast(on?'已加入收藏':'已取消收藏');if(S.route.v==='set'&&S.route.kind==='fav'&&!on&&S.route.mode!=='quiz')render();}
+  toast(on?'已加入收藏':'已取消收藏');if(S.route.v==='set'&&S.route.kind==='fav'&&!on&&(S.route.mode!=='quiz'||(S.favView&&S.favView!=='q')))render();}
+const FAV_VIEWS=[['q','題目'],['all','全部資料'],['mat','補充資料'],['news','時事分析'],['sop','作業程序']];
+function favSel(){const v=S.favView||'q';return '<select id="favv" aria-label="收藏類型">'+FAV_VIEWS.map(([k,l])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';}
+function vFavPosts(m){const v=S.favView,F=S.fav||new Map();
+  let L=(S.mats||[]).filter(p=>F.has('m:'+p.id)&&(v==='all'||(v==='news'?isNews(p):v==='sop'?isSop(p):!isTagSec(p))));
+  L.sort((a,b)=>(F.get('m:'+b.id)||'').localeCompare(F.get('m:'+a.id)||''));
+  m.innerHTML='<div class="toolbar"><h2 class="pg" style="margin:0">我的收藏</h2><span class="sp"></span>'+favSel()+'</div>'+(L.length?'<div class="card">'+L.map(p=>postHTML(p,'m')).join('')+'</div>':'');
+  bindFavSel(m);}
+function bindFavSel(m){const s=m.querySelector('#favv');if(s)s.onchange=()=>{S.favView=s.value;S.quiz=null;if(s.value!=='q')S.route=Object.assign({},S.route,{mode:'list'});render();};}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fav]');if(!b)return;e.preventDefault();e.stopPropagation();toggleFav(b.dataset.fav);},true);
 async function loadMine(){S.mine=new Set();try{const {data,error}=await SB.rpc('my_answer_ids');if(error)throw error;for(const r of data||[])S.mine.add(typeof r==='string'?r:(r.my_answer_ids||r.id));S.mineOK=true;}catch(e){S.mineOK=false;}}
 function applyAttempt(qid,ok){if(ok==null)return;S.prac.res[qid]=ok?'ok':'bad';if(ok)delete S.prac.wrong[qid];else S.prac.wrong[qid]=1;}
@@ -1595,7 +1606,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.3.0',d:'2026-12-30',t:'新增「我的收藏」：題目右上角的星號可收藏或取消，在「練習與統計 → 我的收藏」查看（版面同錯題本）；首頁「已訂正」改顯示題數。'};
+const CHANGELOG={v:'1.3.3',d:'2026-12-30',t:'資料分析的「更新時間」改以民國年月日顯示。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -1727,7 +1738,8 @@ function vGrp(m){
   m.querySelectorAll('[data-gkw]').forEach(b=>b.onclick=e=>{e.preventDefault();go('"'+b.dataset.gkw+'"');});
 }
 function vSet(m){
-  const r=S.route,info=setInfo();
+  const r=S.route;if(r.kind==='fav'&&S.favView&&S.favView!=='q'){vFavPosts(m);return;}
+  const info=setInfo();
   const fl=S.filt||(S.filt={q:'',y:[],s:'',t:''});
   if(!Array.isArray(fl.y))fl.y=fl.y?[fl.y]:[];
   const yrs=[...new Set(info.list.map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
@@ -1736,7 +1748,7 @@ function vSet(m){
   const terms=qTerms(fl.q);
   const PK=r.kind==='wrong'||r.kind==='fav';const WF=r.kind==='fav'?(S.ff||(S.ff={s:'',c:''})):(S.wf&&'c' in S.wf?S.wf:(S.wf={s:'',c:''}));
   let list=info.list.filter(q=>qMatch(q,terms)&&(!fl.y.length||fl.y.includes(String(q.year)))&&(!fl.s||q.subject===fl.s)&&(!fl.t||q.type===fl.t)&&(!PK||scOk(q,WF)));
-  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2>'+(PK?'':'<span class="note">'+list.length+' 題</span>')+'<span class="sp"></span><div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
+  let h='<div class="toolbar"><h2 class="pg" style="margin:0">'+esc(info.title)+'</h2>'+(PK?'':'<span class="note">'+list.length+' 題</span>')+'<span class="sp"></span>'+(r.kind==='fav'?favSel():'')+'<div class="seg"><button data-mode="list" class="'+(r.mode!=='quiz'?'on':'')+'">條列</button><button data-mode="quiz" class="'+(r.mode==='quiz'?'on':'')+'">刷題</button>'+(r.kind==='cat'?'<button data-mode="mat" class="'+(r.mode==='mat'?'on':'')+'">補充資料（'+(S.mats||[]).filter(x=>x.cat===r.k).length+'）</button>':'')+'</div></div>';
   if(r.kind==='sy'||r.kind==='subj'){const [sk,sy]=r.kind==='sy'?r.k.split('|'):[r.k,null];h+=yearBar(sk,sy,r.mode==='quiz'?'quiz':'list');}
   if(r.kind==='cat'&&r.mode==='mat'){m.innerHTML=h+'<div id="body"></div>';m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});matView($('#body'),r.k);return;}
   if(PK)h+=scBar(info.list,WF,'<input type="search" id="fq" class="qsearch wq" placeholder="'+(r.kind==='fav'?'搜尋收藏':'搜尋錯題')+'（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">');
@@ -1746,7 +1758,7 @@ function vSet(m){
   if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
   h+='<div class="expbar"><span class="lbl">'+(PK?'匯出目前題目':'匯出目前 '+list.length+' 題')+'</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><span class="note">按下後可選擇匯出題目或答案</span></div></div></details>';
   m.innerHTML=h+'<div id="body"></div>';
-  if(PK)bindSc(m,WF);
+  if(PK)bindSc(m,WF);if(r.kind==='fav')bindFavSel(m);
   {const yb=m.querySelector('.ybar');if(yb){bindGo(yb);const on=yb.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}}
   m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
   const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft')?$('#ft').value:'';fl.y=[...m.querySelectorAll('.yck input:checked')].map(x=>x.value);S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
@@ -2244,10 +2256,10 @@ function postHTML(p,kind){
   const real=ME.is_admin&&S.authors[kind+p.id];
   const who=p.anonymous?'':(p.author_name||'使用者');
   const long=(p.body||'').length>300;
-  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta">'+avImg(p.author_avatar,28)+(who?'<b>'+esc(who)+'</b>':'')+(kind==='a'&&S.mine&&S.mine.has(p.id)?'<span class="tag ok">我的</span>':'')+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+'</div>';
+  let h='<div class="post" data-pid="'+kind+'|'+p.id+'"><div class="pmeta">'+avImg(p.author_avatar,20)+(who?'<b>'+esc(who)+'</b>':'')+(kind==='a'&&S.mine&&S.mine.has(p.id)?'<span class="tag ok">我的</span>':'')+(real?'<span class="note">（實際：'+esc(real.name||'')+' '+esc(real.student_id||'')+'）</span>':'')+'<span class="note">'+fmtT(p.created_at)+(p.updated_at&&p.updated_at!==p.created_at?'・已編輯':'')+'</span>'+(ME.is_admin&&!p.reviewed?'<span class="tag warn">未審閱</span>':'')+(kind==='m'?favBtn('m:'+p.id):'')+'</div>';
   if(kind==='m'){h+='<div class="ptitle">'+esc(p.title)+'</div><div class="ptags">'+(p.section&&p.section!=='一般資料'?'<span class="tag type">'+esc(p.section)+'</span>':'')+(p.tags||[]).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+''+'</div>';}
   if(p.body)h+='<div class="pbody'+(long?' clip':'')+'">'+esc(p.body)+'</div>'+(long?'<button class="lk" data-pmore>展開全文</button>':'');
-  if(kind==='m'&&isTagSec(p)&&p.analysis)h+='<details class="anwrap"><summary>資料分析</summary>'+anHTML(p.analysis,false)+(ME.is_admin&&S.matV8?'<button class="lk" data-reana="'+p.id+'">重新分析附件</button>':'')+'</details>';
+  if(kind==='m'&&isTagSec(p)&&p.analysis)h+='<details class="anwrap"><summary>資料分析</summary>'+anHTML(p.analysis.upd===undefined?Object.assign({},p.analysis,{upd:detectUpd((p.title||'')+'\n'+(p.files||[]).map(f=>f.name||'').join('\n')+'\n'+(p.file_name||''),p.body||'')}):p.analysis,false)+(ME.is_admin&&S.matV8?'<button class="lk" data-reana="'+p.id+'">重新分析附件</button>':'')+'</details>';
   const pv=kind==='m'&&canPrev(p);
   h+='<div class="pact">'+(kind==='m'&&p.files&&p.files.length?p.files.map((f,i)=>'<span class="fgrp"><button class="btn sm" data-pfdl="'+p.id+'|'+i+'">'+ic('clip')+' '+esc(f.name||'附件')+'</button>'+(pv?'<button class="btn sm" data-pfpv="'+p.id+'|'+i+'" title="線上預覽">'+ic('eye')+' 預覽</button>':'')+'</span>').join(''):(p.file_path?'<span class="fgrp"><button class="btn sm" data-pdl="'+kind+'|'+p.id+'">附件：'+esc(p.file_name||'下載')+'</button>'+(pv?'<button class="btn sm" data-pfpv="'+p.id+'|-1" title="線上預覽">'+ic('eye')+' 預覽</button>':'')+'</span>':''));
   const own=kind==='a'&&S.mine&&S.mine.has(p.id);
@@ -2255,7 +2267,7 @@ function postHTML(p,kind){
   else if(own)h+='<button class="btn sm" data-pedit="'+kind+'|'+p.id+'">修改我的答案</button>';
   h+='</div>';
   if(own&&!ME.is_admin)h+='<div class="pedit hidden"><textarea class="pta" data-f="body">'+esc(p.body||'')+'</textarea><div class="err"></div><div class="pact"><button class="btn sm primary" data-pmysave="'+p.id+'">儲存修改</button></div></div>';
-  if(ME.is_admin)h+='<div class="pedit hidden">'+(kind==='m'?'<input class="pin" data-f="title" value="'+esc(p.title)+'">'+(S.matV8?(isTagSec(p)?'<div class="chips" data-f="tags">'+POL_CATS.map(c=>'<button class="chip'+((p.tags||[]).includes(c)?' on':'')+'" data-etag="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div>':'<select data-f="section">'+MAT_SECTIONS.map(x=>'<option'+(p.section===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'):''):'')+'<textarea class="pta" data-f="body">'+esc(p.body||'')+'</textarea>'+(p.file_path||(p.files&&p.files.length)?'<label class="note"><input type="checkbox" data-f="rmfile"> 移除全部附件</label>':'')+'<div class="err"></div><div class="pact"><button class="btn sm primary" data-psave="'+kind+'|'+p.id+'">儲存修改</button></div></div>';
+  if(ME.is_admin)h+='<div class="pedit hidden">'+(kind==='m'?'<input class="pin" data-f="title" value="'+esc(p.title)+'">'+(S.matV8&&isTagSec(p)?'<label class="note">更新時間（留空則自動偵測）<input type="date" data-f="upd" value="'+esc(p.analysis&&p.analysis.updU||'')+'"></label>':'')+(S.matV8?(isTagSec(p)?'<div class="chips" data-f="tags">'+POL_CATS.map(c=>'<button class="chip'+((p.tags||[]).includes(c)?' on':'')+'" data-etag="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div>':'<select data-f="section">'+MAT_SECTIONS.map(x=>'<option'+(p.section===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'):''):'')+'<textarea class="pta" data-f="body">'+esc(p.body||'')+'</textarea>'+(p.file_path||(p.files&&p.files.length)?'<label class="note"><input type="checkbox" data-f="rmfile"> 移除全部附件</label>':'')+'<div class="err"></div><div class="pact"><button class="btn sm primary" data-psave="'+kind+'|'+p.id+'">儲存修改</button></div></div>';
   return h+'</div>';
 }
 function formHTML(kind,ctx,prefill){
@@ -2335,6 +2347,7 @@ function newBoxHTML(kind,ctx,sec){
   h+='<label class="fl">說明或整理重點<textarea class="pta" data-f="body" placeholder="'+(kind==='s'?'適用情境、流程重點、修正日期、與考試的關聯…':news?'摘要、與考試的關聯、可能的出題方向…':(sec==='法條'?'條文內容或重點整理':'內容說明或整理重點'))+'">'+esc(st.body||'')+'</textarea></label>';
   h+='<div class="fl">附件（可多個，每個 20 MB 以內）<div class="nbfiles">'+st.files.map((f,i)=>'<span class="fchip">'+esc(f.name)+' <button class="lk" data-nbrm="'+i+'" aria-label="移除">'+ic('x')+'</button></span>').join('')+'<label class="btn sm">選擇檔案<input type="file" multiple data-nbfile hidden></label></div></div>';
   if(news){
+    h+='<label class="fl">更新時間（留空則自動偵測）<input type="date" class="pin" data-f="upd" value="'+esc(st.updU||'')+'" style="max-width:220px"></label>';
     h+='<div class="fl">分類標籤（可複選）<div class="chips">'+POL_CATS.map(c=>'<button class="chip'+(st.tags.includes(c)?' on':'')+'" data-nbtag="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div></div>';
     h+='<div class="nban">'+(st.busy?'<span class="note">分析附件內容中…</span>':st.an?anHTML(st.an,true):'<span class="note">選擇附件或填寫說明後，會自動分析內容並建議標籤。</span>')+'</div>';
   }
@@ -2342,7 +2355,7 @@ function newBoxHTML(kind,ctx,sec){
   h+='<div class="err"></div><div class="pact"><button class="btn sm primary" data-nbsubmit>送出</button>'+(news?'<button class="btn sm" data-nbana>重新分析</button>':'')+'</div></div>';
   return h;
 }
-function nbSync(box){const st=S.nb;const g=f=>{const e=box.querySelector('[data-f='+f+']');return e?e.value:undefined;};st.title=g('title')??st.title;st.body=g('body')??st.body;const sec=g('section');if(sec)st.section=sec;const r=box.querySelector('input[name=nb-an]:checked');if(r)st.anon=r.value==='1';}
+function nbSync(box){const st=S.nb;const g=f=>{const e=box.querySelector('[data-f='+f+']');return e?e.value:undefined;};st.title=g('title')??st.title;st.body=g('body')??st.body;const sec=g('section');if(sec)st.section=sec;const ud=g('upd');if(ud!==undefined){st.updU=ud;if(st.an){if(ud)st.an.updU=ud;else delete st.an.updU;}}const r=box.querySelector('input[name=nb-an]:checked');if(r)st.anon=r.value==='1';}
 function bindNewBox(root){
   root.querySelectorAll('[data-nbopen]').forEach(b=>b.onclick=()=>{S.nbOpen=b.dataset.nbopen;S.nb={files:[],tags:[],an:null,busy:false};const ctx=b.dataset.nbopen.split('|')[1];if('ns'.includes(b.dataset.nbopen[0])&&POL_CATS.includes(ctx))S.nb.tags=[ctx];render();});
   const box=root.querySelector('[data-nbform]');if(!box)return;
@@ -2352,6 +2365,7 @@ function bindNewBox(root){
   const fi=box.querySelector('[data-nbfile]');fi.onchange=async()=>{nbSync(box);for(const f of fi.files){if(f.size>MAXF){toast(f.name+' 超過 20 MB，已略過');continue;}st.files.push(f);}render();if(tagged)await nbAnalyze();};
   box.querySelectorAll('[data-nbrm]').forEach(b=>b.onclick=async()=>{nbSync(box);st.files.splice(+b.dataset.nbrm,1);render();if(tagged)await nbAnalyze();});
   box.querySelectorAll('[data-nbtag]').forEach(b=>b.onclick=()=>{nbSync(box);const c=b.dataset.nbtag;st.tags=st.tags.includes(c)?st.tags.filter(x=>x!==c):st.tags.concat(c);st.tagTouched=true;render();});
+  const ui=box.querySelector('[data-f=upd]');if(ui)ui.onchange=()=>{nbSync(box);render();};
   const ra=box.querySelector('[data-nbana]');if(ra)ra.onclick=async()=>{nbSync(box);await nbAnalyze(true);};
   box.querySelector('[data-nbsubmit]').onclick=async e=>{nbSync(box);const btn=e.currentTarget,err=box.querySelector('.err');err.textContent='';
     const title=(st.title||'').trim(),body=(st.body||'').trim();
@@ -2384,7 +2398,7 @@ async function nbAnalyze(force){
   const st=S.nb;if(!st)return;st.busy=true;render();
   let txt=(st.title||'')+'\n'+(st.body||'');
   for(const f of st.files){try{txt+='\n'+(await fileText(f));}catch(e){console.warn('analyze',e);}}
-  LAWS_CUR=await lawList();st.an=analyzeText(txt);st.busy=false;
+  LAWS_CUR=await lawList();st.an=analyzeText(txt);st.an.upd=detectUpd((st.title||'')+'\n'+st.files.map(f=>f.name).join('\n'),txt);if(st.updU)st.an.updU=st.updU;st.busy=false;
   if(!st.tagTouched||force)st.tags=st.an.cats.slice();
   if(!st.title&&st.an.headline)st.title=st.an.headline;
   render();
@@ -2444,6 +2458,14 @@ function analyzeText(txt){
   return {cats,scores:sc.map(x=>({c:x.c,hits:x.hits.slice(0,6)})),laws:laws,date,source:src,headline:lines[0]||'',
     kw:[...new Set(sc.flatMap(x=>x.hits).filter(k=>k.length>=3))].slice(0,12)};
 }
+/* 更新時間：從標題、檔名或內文偵測日期（民國／西元），取最新的一個 */
+function findDates(t){const out=[],s=String(t||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)),ok=(y,m,d)=>{y=+y;m=+m;d=+d;if(y<1911)y+=1911;if(y<1990||y>2100||m<1||m>12||d<1||d>31)return;out.push(y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'));};
+  let m;const re=[/(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g,/(20\d{2}|19\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/g,/(?<![\d.])(1[0-4]\d)[./](\d{1,2})[./](\d{1,2})(?![\d.])/g,/(?<!\d)(1[0-4]\d)(0[1-9]|1[0-2])([0-2]\d|3[01])(?!\d)/g,/(?<!\d)(20\d{2})(0[1-9]|1[0-2])([0-2]\d|3[01])(?!\d)/g];
+  for(const r of re){r.lastIndex=0;while((m=r.exec(s)))ok(m[1],m[2],m[3]);}return out;}
+function detectUpd(primary,all){let d=findDates(primary);if(!d.length){const t=String(all||'');const near=[...t.matchAll(/(?:修正|修訂|訂定|生效|發布|更新|日期)[^\n]{0,24}/g)].map(x=>x[0]).join('\n');d=findDates(near);if(!d.length)d=findDates(t.slice(0,3000));}
+  return d.sort().pop()||'';}
+const updOf=an=>an&&(an.updU||an.upd)||'';
+const rocFull=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?'民國 '+(+m[1]-1911)+' 年 '+(+m[2])+' 月 '+(+m[3])+' 日':String(d||'');};
 function relatedQs(an){
   if(!an)return [];
   const lawNames=(an.laws||[]).map(l=>l.replace(/第.*條$/,''));const kws=an.kw||[];
@@ -2457,6 +2479,7 @@ function anHTML(an,draft){
   let h='<div class="anbox"><div class="anh">資料分析'+(draft?'（系統建議，可調整標籤）':'')+'</div><ul>';
   h+='<li><b>建議類科</b>：'+(an.scores&&an.scores.length?an.scores.slice(0,4).map(x=>esc(x.c)+'<span class="note">（'+esc(x.hits.slice(0,4).join('、'))+'）</span>').join('；'):'未比對到情境關鍵字，暫列綜合類')+'</li>';
   if(an.laws&&an.laws.length)h+='<li><b>相關法規</b>：'+an.laws.map(esc).join('、')+'</li>';
+  h+='<li><b>更新時間</b>：'+(updOf(an)?esc(rocFull(updOf(an)))+(an.updU?'':'<span class="note">（自動偵測）</span>'):'無')+'</li>';
   if(rel.length)h+='<li><b>相關考古題</b>：<button class="lk" data-relq="'+rel.join(',')+'">'+rel.length+' 題，點此刷題</button></li>';
   return h+'</ul></div>';
 }
@@ -2488,7 +2511,7 @@ $('#main').addEventListener('click',async e=>{
   if((b=t.closest('[data-etag]'))){b.classList.toggle('on');return;}
   if((b=t.closest('[data-reana]'))){const p=postOf('m',b.dataset.reana);b.disabled=true;b.textContent='分析中…';
     try{let txt=(p.title||'')+'\n'+(p.body||'');for(const f of p.files||[]){const {data,error}=await SB.storage.from('shared').download(f.path);if(error)continue;txt+='\n'+(await fileText(new File([data],f.name||'x')));}
-      LAWS_CUR=await lawList();const an=analyzeText(txt);const {error}=await SB.from('materials').update({analysis:an,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)throw error;p.analysis=an;toast('已重新分析');render();}
+      LAWS_CUR=await lawList();const an=analyzeText(txt);an.upd=detectUpd((p.title||'')+'\n'+(p.files||[]).map(f=>f.name||'').join('\n'),txt);if(p.analysis&&p.analysis.updU)an.updU=p.analysis.updU;const {error}=await SB.from('materials').update({analysis:an,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)throw error;p.analysis=an;toast('已重新分析');render();}
     catch(x){toast('分析失敗：'+(x.message||x));b.disabled=false;b.textContent='重新分析附件';}return;}
   if((b=t.closest('[data-relq]'))){S.route={v:'set',kind:'ids',ids:b.dataset.relq.split(','),mode:'quiz',title:'時事相關考古題',sub:'依時事資料中的法規與關鍵字找出的題目。'};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);return;}
   if((b=t.closest('[data-pdl]'))){const [k,id]=b.dataset.pdl.split('|');const p=postOf(k,id);b.disabled=true;try{const {data,error}=await SB.storage.from('shared').download(p.file_path);if(error)throw error;saveBlob(p.file_name||'附件',data);}catch(err){toast('下載失敗：'+(err.message||err));}b.disabled=false;return;}
@@ -2501,7 +2524,8 @@ $('#main').addEventListener('click',async e=>{
   if((b=t.closest('[data-psave]'))){const [k,id]=b.dataset.psave.split('|');const box=b.closest('.pedit'),err=box.querySelector('.err');const p=postOf(k,id);
     const upd={body:box.querySelector('[data-f=body]').value.trim(),updated_at:new Date().toISOString(),reviewed:true};
     if(k==='m'){upd.title=box.querySelector('[data-f=title]').value.trim();if(!upd.title){err.textContent='標題不能空白';return;}
-      if(S.matV8){const sec=box.querySelector('select[data-f=section]');if(sec)upd.section=sec.value;const tg=box.querySelector('[data-f=tags]');if(tg){upd.tags=[...tg.querySelectorAll('.chip.on')].map(x=>x.dataset.etag);if(!upd.tags.length){err.textContent='請至少選一個分類標籤';return;}}}}
+      if(S.matV8){const sec=box.querySelector('select[data-f=section]');if(sec)upd.section=sec.value;const tg=box.querySelector('[data-f=tags]');if(tg){upd.tags=[...tg.querySelectorAll('.chip.on')].map(x=>x.dataset.etag);if(!upd.tags.length){err.textContent='請至少選一個分類標籤';return;}}
+      const ui=box.querySelector('[data-f=upd]');if(ui&&isTagSec(p)){const an=Object.assign({},p.analysis||{});if(ui.value)an.updU=ui.value;else delete an.updU;upd.analysis=an;}}}
     const rm=box.querySelector('[data-f=rmfile]');if(rm&&rm.checked){upd.file_path=null;upd.file_name=null;if(k==='m'&&S.matV8)upd.files=[];}
     if(!upd.body&&!((p.file_path||(p.files&&p.files.length))&&!(rm&&rm.checked))){err.textContent='內容與附件不能都空白';return;}
     b.disabled=true;const {error}=await SB.from(tblOf(k)).update(upd).eq('id',id);
