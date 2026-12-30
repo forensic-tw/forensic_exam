@@ -125,7 +125,9 @@ aside .sub{padding-left:14px}
 .tgif{width:96px;height:96px;flex:none;object-fit:contain;border-radius:10px;margin-bottom:12px}
 .tcard.center.wide{width:min(460px,calc(100vw - 24px))}
 @media (max-width:420px){.tgif{width:72px;height:72px}}
-.tskip{position:fixed;right:16px;bottom:16px;z-index:202;background:rgba(255,255,255,.92)}
+.tskip{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:202;background:#fff!important;color:#1f2328!important;border:1.5px solid #fff!important;font-weight:600;box-shadow:0 3px 14px rgba(0,0,0,.35);opacity:1}
+.tskip:hover{background:#f1f4f8!important}
+@media (max-width:600px){.tskip{padding:10px 18px;font-size:1rem;border-radius:999px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){.tspot{transition:none}}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
@@ -1618,7 +1620,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.4.3',d:'2026-12-30',t:'功能導覽：精簡上傳資料的說明文字。'};
+const CHANGELOG={v:'1.4.4',d:'2026-12-30',t:'功能導覽的「略過教學」按鈕改為白底粗體並加大，手機上更容易看見。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
