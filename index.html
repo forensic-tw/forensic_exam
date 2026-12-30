@@ -6,7 +6,8 @@
 <title>鑑識特考資料庫</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxZjRlNzkiLz4KICA8Y2lyY2xlIGN4PSIyNyIgY3k9IjI3IiByPSIxNSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjEyIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iNC41Ii8+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOWZkM2ZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNMjAgMzFjMC01IDMtOC41IDctOC41czcgMy41IDcgOC41Ii8+CiAgICA8cGF0aCBkPSJNMjMuNSAzMmMwLTMuMiAxLjUtNS41IDMuNS01LjVzMy41IDIuMyAzLjUgNS41Ii8+CiAgICA8cGF0aCBkPSJNMTcgMjUuNWMyLTQgNS42LTYgMTAtNnM4IDIgMTAgNiIvPgogIDwvZz4KICA8cGF0aCBkPSJNMzggMzhsMTMgMTMiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#1f4e79">
+<meta name="theme-color" content="#1f4e79" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,6 +20,14 @@
 @media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#1f2125;--ink:#e7e7e9;--muted:#9a9ea6;--line:#33363c;--side:#1b1c20;
 --accent:#8fb8e0;--accent-soft:#22303d;--ok:#5fcf93;--ok-soft:#173225;--bad:#ff8a80;--bad-soft:#3b1f1d;--warn:#e8c66a;--warn-soft:#332b14;--multi:#c9a9ec;--multi-soft:#2c2338;--shadow:0 1px 2px rgba(0,0,0,.4)}}
 *{box-sizing:border-box}
+a,a:visited{color:var(--accent)}
+@media (prefers-color-scheme:dark){
+  :root{color-scheme:dark}
+  mark{background:#6b5615!important;color:#fff4cc!important}
+  span.tag.own{background:#3a3012;color:#f0d68a;border-color:#6b5a20}
+  .tskip{background:#2f5d8a!important}
+  input,select,textarea{color:var(--ink);background:var(--card);border-color:var(--line)}
+}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.65;-webkit-text-size-adjust:100%}
 .app{display:flex;min-height:100vh}
 aside{width:280px;flex:0 0 280px;background:var(--side);border-right:1px solid var(--line);height:100vh;position:sticky;top:0;overflow-y:auto;padding:14px 10px 40px;transition:margin-left .2s}
@@ -1624,7 +1633,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.5.1',d:'2026-12-30',t:'修正 Notion 筆記載入後，畫面中央仍殘留提示文字的問題。'};
+const CHANGELOG={v:'1.5.3',d:'2026-12-30',t:'從手機主畫面開啟時，Notion 筆記視窗新增「用 Safari 開啟」按鈕（主畫面模式可能無法嵌入顯示）。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -2033,14 +2042,14 @@ function notionEmbed(u){try{const x=new URL(String(u).trim());if(!/(^|\.)notion\
 function notionView(url,title){
   const old=$('#pvdlg');if(old)old.remove();
   const d=document.createElement('div');d.id='pvdlg';d.className='mask';
-  d.innerHTML='<div class="dlg pvbox" role="dialog" aria-modal="true" aria-label="Notion 筆記"><div class="pvhead"><b class="pvname">'+esc(title||'Notion 筆記')+'</b><span class="sp"></span><button class="btn sm" data-pvfs>'+ic('max')+' 全螢幕</button><button class="btn sm" data-pvx>關閉</button></div><div class="pvbody nv"><iframe class="nvframe" title="Notion 筆記" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><div class="note nvhint">若畫面一直空白，表示這頁尚未在 Notion 發布，或已被取消發布，請聯絡上傳者或管理者。</div></div></div>';
-  document.body.appendChild(d);const box=d.querySelector('.pvbox'),fsb=d.querySelector('[data-pvfs]'),fr=d.querySelector('iframe');
-  const hideH=()=>{const h=d.querySelector('.nvhint');if(h)h.remove();};fr.addEventListener('load',hideH);setTimeout(hideH,6000);fr.src=url;
+  d.innerHTML='<div class="dlg pvbox" role="dialog" aria-modal="true" aria-label="Notion 筆記"><div class="pvhead"><b class="pvname">'+esc(title||'Notion 筆記')+'</b><span class="sp"></span>'+(isStandalone()?'<button class="btn sm primary" data-nvsafari>用 Safari 開啟</button>':'<button class="btn sm" data-pvfs>'+ic('max')+' 全螢幕</button>')+'<button class="btn sm" data-pvx>關閉</button></div><div class="pvbody nv"><iframe class="nvframe" title="Notion 筆記" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><div class="note nvhint">'+(isStandalone()?'主畫面模式可能無法顯示 Notion，若畫面空白請按右上角「用 Safari 開啟」。':'若畫面一直空白，表示這頁尚未在 Notion 發布，或已被取消發布，請聯絡上傳者或管理者。')+'</div></div></div>';
+  document.body.appendChild(d);const box=d.querySelector('.pvbox'),fsb=d.querySelector('[data-pvfs]')||document.createElement('b'),fr=d.querySelector('iframe');
+  const hideH=()=>{const h=d.querySelector('.nvhint');if(h)h.remove();};fr.addEventListener('load',hideH);if(!isStandalone())setTimeout(hideH,6000);fr.src=url;
   const setFs=on=>{box.classList.toggle('pvfull',on);d.classList.toggle('pvfullmask',on);fsb.innerHTML=on?ic('min')+' 結束全螢幕':ic('max')+' 全螢幕';try{if(on&&!fsEl())fsReq(box);else if(!on&&fsEl())fsExit();}catch(e){}};
   const done=()=>{if(fsEl())try{fsExit();}catch(e){}d.remove();document.removeEventListener('keydown',key);};
   const key=e=>{if(e.key==='Escape'){if(box.classList.contains('pvfull'))setFs(false);else done();}};document.addEventListener('keydown',key);
   d.addEventListener('contextmenu',e=>e.preventDefault());
-  d.onclick=e=>{if(e.target.closest('[data-pvfs]'))setFs(!box.classList.contains('pvfull'));else if(e.target===d||e.target.closest('[data-pvx]'))done();};}
+  d.onclick=e=>{if(e.target.closest('[data-nvsafari]')){window.open(url.replace('/ebd/','/'),'_blank','noopener');return;}if(e.target.closest('[data-pvfs]'))setFs(!box.classList.contains('pvfull'));else if(e.target===d||e.target.closest('[data-pvx]'))done();};}
 async function previewShared(f){
   const name=f.name||'附件',ext=(name.split('.').pop()||'').toLowerCase();
   const old=$('#pvdlg');if(old)old.remove();
