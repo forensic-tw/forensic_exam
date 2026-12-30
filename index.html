@@ -115,6 +115,14 @@ aside .sub{padding-left:14px}
 .qlist>li .qh,.card.qz .tags{padding-right:30px}details.hrow>summary{padding-right:34px}
 .qrate{position:absolute;top:8px;right:10px;font-size:.72rem;color:var(--muted);opacity:.65;pointer-events:none;white-space:nowrap}
 .card.qz,.qlist>li,details.hrow>summary{position:relative}
+.tspot{position:fixed;z-index:200;border-radius:12px;box-shadow:0 0 0 9999px rgba(15,18,25,.62);transition:all .25s ease;pointer-events:none}
+#tour{position:fixed;inset:0;z-index:199}
+.tcard{position:fixed;z-index:201;background:var(--card);color:var(--ink);border-radius:14px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.25);max-width:calc(100vw - 24px)}
+.tcard.center{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 24px))}
+.tcard h3{margin:2px 0 6px;font-size:1.05rem}.tcard .tdesc{margin:0 0 12px;line-height:1.7;font-size:.92rem}
+.tact{display:flex;justify-content:space-between;gap:8px}
+.tskip{position:fixed;right:16px;bottom:16px;z-index:202;background:rgba(255,255,255,.92)}
+@media (prefers-reduced-motion:reduce){.tspot{transition:none}}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .htile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
 .hth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -1606,7 +1614,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.3.6',d:'2026-12-30',t:'類科總覽移除「條列全部」；作答統計移除總覽方塊，只顯示各類科與各科目統計。'};
+const CHANGELOG={v:'1.4.0',d:'2026-12-30',t:'新增功能導覽：每個帳號第一次進入時自動播放（現有使用者與管理者也會播放一次），右下角可略過教學；之後可在帳號選單「功能導覽」重看。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -2760,15 +2768,17 @@ async function afterLogin(user){
   if(!p||!p.student_id||!p.name){showProfile(p,user);return;}
   if(p.approved===false&&!p.is_admin){showPending(p,user);return;}
   ME=p;shell(true);
-  $('#who').innerHTML='<div><b>'+esc(p.name)+'</b></div><div class="note">學號 '+esc(p.student_id)+'</div>'+'<button class="okcorner" id="okey" title="擁有者金鑰" aria-label="擁有者金鑰">'+ic('key')+'</button>'+(p.is_owner?'<div><span class="tag own">'+ic('crown')+' 擁有者</span></div>':p.is_admin?'<div><span class="tag ok">管理者</span></div>':'')+'<button class="lk" id="edp">修改資料</button><button class="lk" id="rpt">回報問題</button><button class="lk" id="out">登出</button>';
+  $('#who').innerHTML='<div><b>'+esc(p.name)+'</b></div><div class="note">學號 '+esc(p.student_id)+'</div>'+'<button class="okcorner" id="okey" title="擁有者金鑰" aria-label="擁有者金鑰">'+ic('key')+'</button>'+(p.is_owner?'<div><span class="tag own">'+ic('crown')+' 擁有者</span></div>':p.is_admin?'<div><span class="tag ok">管理者</span></div>':'')+'<button class="lk" id="edp">修改資料</button><button class="lk" id="rpt">回報問題</button><button class="lk" id="tourBtn">功能導覽</button><button class="lk" id="out">登出</button>';
   $('#acct').classList.remove('hidden');$('#acctBtn').innerHTML=avImg(p.avatar,24)+'<span>'+esc(p.name||'帳號')+' ▾</span>';
   $('#out').onclick=async()=>{await SB.auth.signOut();location.reload();};
   $('#edp').onclick=()=>{$('#who').classList.add('hidden');$('#acctBtn').setAttribute('aria-expanded','false');showProfile(p,user);};
   $('#rpt').onclick=()=>{$('#who').classList.add('hidden');reportDialog();};
+  $('#tourBtn').onclick=()=>{$('#who').classList.add('hidden');startTour();};
   $('#okey').onclick=()=>{$('#who').classList.add('hidden');ownerKeyDialog(user);};
   $('#main').innerHTML='';bootShow('載入題庫中…');
   try{await loadAll();}catch(e){bootHide();$('#main').innerHTML='<div class="card"><div class="err">載入題庫失敗：'+esc(e.message||e)+'</div></div>';return;}
   const back=restoreRoute();render();bootHide();
+  if(tourPending())setTimeout(()=>startTour(true),500);
   if(back){try{const y=+sessionStorage.getItem('lastScroll:'+ME.id)||0;if(y)setTimeout(()=>window.scrollTo(0,y),60);}catch(e){}}
 }
 /* ===== 大頭貼 ===== */
@@ -2798,6 +2808,43 @@ function bindAvAdmin(m){const f=m.querySelector('#avfile');if(!f)return;
       await loadAvatars();toast('已新增頭貼');render();}catch(e){msg.textContent='新增失敗：'+(e.message||e);}};
   m.querySelectorAll('[data-avdel]').forEach(b=>b.onclick=async()=>{const k=b.dataset.avdel;if(!(await askConfirm('確定刪除這個頭貼？正在使用的人會改顯示預設頭像。')))return;
     const {error}=await SB.from('avatars').delete().eq('key',k);if(error){toast('刪除失敗：'+error.message);return;}await loadAvatars();toast('已刪除頭貼');render();});}
+/* ===== 功能導覽：每個帳號第一次進入時自動播放一次（版本提升時會再播放） ===== */
+const TOUR_VER=1;
+function tourPending(){if(!ME)return false;const db=ME.tour_ver;if(db!==undefined&&db!==null)return db<TOUR_VER;try{return +(localStorage.getItem('tour:'+ME.id)||0)<TOUR_VER;}catch(e){return false;}}
+async function tourDone(){try{localStorage.setItem('tour:'+ME.id,String(TOUR_VER));}catch(e){}if(ME.tour_ver!==undefined){ME.tour_ver=TOUR_VER;try{await SB.from('profiles').update({tour_ver:TOUR_VER}).eq('id',ME.id);}catch(e){}}}
+function tourSteps(){const mob=matchMedia('(max-width:860px)').matches;const st=[
+  {t:'歡迎使用鑑識特考資料庫',d:'這是同學共用的考古題資料庫，可以依科目、類科查題、刷題，也能分享補充資料。花一分鐘看看怎麼用吧！'},
+  {el:'#tog',t:'目錄',d:mob?'點這裡打開目錄，可切換科目、鑑識類科、警察情境、犯罪偵查等分類。':'左側目錄可切換科目、鑑識類科、警察情境、犯罪偵查等分類；按這個按鈕可收合或展開。'},
+  {el:'.hstats',t:'我的作答概況',d:'這裡看已作答題數、已訂正題數，點「錯題本」可複習答錯的題目。'},
+  {el:'.hcont',t:'繼續上次練習',d:'上次刷題停在哪裡，按「繼續」就能接著做。'},
+  {el:'.htiles',t:'各類科入口',d:'點方塊進入科目列表或類科總覽；「練習與統計」裡有錯題本、我的收藏、作答紀錄與作答統計。'},
+  {t:'刷題與收藏',d:'在題目列表右上角切換「條列／刷題」。刷題時可「略過已作答題目」；每題右上角的星號可加入「我的收藏」，補充資料與作業程序也能收藏。'},
+  {el:'#hhome',t:'回到首頁',d:'在任何頁面點標題都能回到首頁；要回上一頁，請用瀏覽器或手機的返回鍵（iPhone 可從左緣右滑）。'},
+  {el:'#net',t:'連線狀態',d:'綠燈代表正常；如果變紅燈，點一下可以看原因與處理方式。'},
+  {el:'#acctBtn',t:'帳號選單',d:'在這裡修改資料、更換大頭貼、回報問題，或再次觀看這份導覽。'}];
+  if(ME.is_admin)st.splice(5,0,{el:'#drop',t:'管理者：匯入考卷',d:'把考卷 PDF、Word 或 ZIP 拖進這裡就會自動切題；管理功能都在「管理」方塊與目錄最下方。'});
+  return st;}
+function startTour(auto){
+  if(S.route.v!=='home'){S.route={v:'home'};S.quiz=null;render();}
+  if(matchMedia('(max-width:860px)').matches)$('#app').classList.add('collapsed');
+  const steps=tourSteps();let i=0;const old=$('#tour');if(old)old.remove();
+  const o=document.createElement('div');o.id='tour';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','tourT');
+  o.innerHTML='<div class="tspot"></div><div class="tcard"><div class="tstep note"></div><h3 id="tourT"></h3><p class="tdesc"></p><div class="tact"><button class="btn sm" data-tprev>上一步</button><button class="btn sm primary" data-tnext>下一步</button></div></div><button class="btn sm tskip" data-tskip>略過教學</button>';
+  document.body.appendChild(o);
+  const spot=o.querySelector('.tspot'),card=o.querySelector('.tcard');
+  const end=()=>{o.remove();removeEventListener('resize',show);document.removeEventListener('keydown',key);tourDone();};
+  function show(){const s=steps[i];let el=s.el&&document.querySelector(s.el);if(el&&!el.getClientRects().length)el=null;
+    o.querySelector('.tstep').textContent=(i+1)+' / '+steps.length;o.querySelector('#tourT').textContent=s.t;o.querySelector('.tdesc').textContent=s.d;
+    o.querySelector('[data-tprev]').style.visibility=i?'visible':'hidden';o.querySelector('[data-tnext]').textContent=i===steps.length-1?'開始使用':'下一步';
+    if(el){el.scrollIntoView({block:'center',behavior:'instant'});const r=el.getBoundingClientRect(),pad=6;spot.style.cssText='display:block;left:'+(r.left-pad)+'px;top:'+(r.top-pad)+'px;width:'+(r.width+pad*2)+'px;height:'+(r.height+pad*2)+'px';
+      const cw=Math.min(340,innerWidth-24);card.style.width=cw+'px';const below=r.bottom+12+180<innerHeight;card.style.left=Math.max(12,Math.min(r.left,innerWidth-cw-12))+'px';card.style.top=(below?r.bottom+14:Math.max(12,r.top-14-card.offsetHeight))+'px';card.classList.remove('center');}
+    else{spot.style.cssText='display:block;left:50%;top:50%;width:0;height:0';card.style.width='';card.style.left='';card.style.top='';card.classList.add('center');}
+    card.querySelector('[data-tnext]').focus();}
+  const key=e=>{if(e.key==='Escape')end();else if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);};
+  const go=d=>{i+=d;if(i<0)i=0;if(i>=steps.length){end();return;}show();};
+  o.addEventListener('click',e=>{if(e.target.closest('[data-tnext]'))go(1);else if(e.target.closest('[data-tprev]'))go(-1);else if(e.target.closest('[data-tskip]'))end();});
+  addEventListener('resize',show);document.addEventListener('keydown',key);show();
+}
 /* 擁有者金鑰：輸入後成為唯一擁有者，並恢復管理者權限（被其他管理者移除或停用時可用） */
 function ownerKeyDialog(user){
   const old=$('#okdlg');if(old)old.remove();
