@@ -284,6 +284,11 @@ th{color:var(--muted);font-weight:500}
 .fold[open]>summary>span:first-child::before{transform:rotate(90deg)}
 .foldin{padding:4px 12px 10px}
 .foldin .yrbox{margin:0 0 10px}
+.ypk{margin:0 0 12px;min-width:0}.ypq{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ypq .lbl{font-size:.84rem;color:var(--muted);margin-right:2px}.ypn{margin-left:auto}
+.ypc,.ypy{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;font:inherit;font-size:.86rem;cursor:pointer;line-height:1.4}
+.ypc.on,.ypy.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.ypr{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}.ypy{scroll-snap-align:start;min-width:52px}
+@media (max-width:600px){.ypc,.ypy{padding:6px 12px;font-size:.9rem}}
 .foldin .expbar{margin:0}
 .expbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
@@ -1633,7 +1638,7 @@ function homeTiles(g,cc){
   return x;
 }
 /* 更新日誌：小更新 → 第三碼 +1；較多更新 → 第二碼 +1；更換擁有者 → 第一碼 +1 */
-const CHANGELOG={v:'1.5.3',d:'2026-12-30',t:'從手機主畫面開啟時，Notion 筆記視窗新增「用 Safari 開啟」按鈕（主畫面模式可能無法嵌入顯示）。'};
+const CHANGELOG={v:'1.5.4',d:'2027-01-01',t:'年份篩選改為「全部／近 3 年／近 5 年／近 10 年」快速區間，加上可左右滑動點選的年份列；移除犯罪偵查類科頁的分類說明文字。'};
 const APP_VER=CHANGELOG.v;
 function changelogHTML(){const c=CHANGELOG;return '<details class="clog"><summary>更新日誌 <b>ver.'+esc(c.v)+'</b><span class="note">（'+esc(c.d)+'）</span></summary><div class="clrow">'+esc(c.t)+'</div></details>';}
 function bindGo(m){m.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{if(e)e.preventDefault();const v=b.dataset.go;S.route=v==='set'?{v,kind:b.dataset.kind,k:b.dataset.k,mode:b.dataset.mode||'list'}:{v,k:b.dataset.k};S.quiz=null;S.filt=null;render();window.scrollTo(0,0);});}
@@ -1695,7 +1700,7 @@ function setInfo(){
   if(r.kind==='file'){const f=fileOf(r.k);list=f?S.questions.filter(q=>q.fid===f.id):[];title=f?subjOf(f)+'・'+(f.meta.year?f.meta.year+' 年':''):'';sub=f?clean(f.meta.exam||''):'';}
   else if(r.kind==='sy'){const [k,y]=r.k.split('|');list=S.questions.filter(q=>q.subject===k&&String(q.year||0)===y);title=k+'・'+(+y?y+' 年':'年度未辨識');}
   else if(r.kind==='subj'){list=S.questions.filter(q=>q.subject===r.k);title=r.k+'・全部年度';}
-  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=CI_CATS.includes(r.k)?'犯罪偵查與犯罪偵查學（刑事）的題目依關鍵字細分，可同時屬於多個分類；與鑑識相關的題目也會列入對應的鑑識類科。管理者可手動調整':POL_CATS.includes(r.k)?'警察情境、警察法規（舊制）的題目依關鍵字分類，比對不到的歸「綜合類」；管理者可手動調整':GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物、刑案現場處理與刑事鑑識（刑事）、舊制的刑事鑑識與現場與證物處理，以及犯罪偵查中與鑑識相關的題目，依關鍵字分類；一題可屬多個類科';}
+  else if(r.kind==='cat'){list=S.questions.filter(q=>CLS.get(q.qid).cats.includes(r.k));title='類科：'+r.k;sub=CI_CATS.includes(r.k)?'':POL_CATS.includes(r.k)?'警察情境、警察法規（舊制）的題目依關鍵字分類，比對不到的歸「綜合類」；管理者可手動調整':GEN_CATS.includes(r.k)?'依科目歸類'+(r.k==='法學知識'||r.k==='警察法規'?'（99 年舊制考科）':''):'物理鑑識、刑事化學、刑事生物、刑案現場處理與刑事鑑識（刑事）、舊制的刑事鑑識與現場與證物處理，以及犯罪偵查中與鑑識相關的題目，依關鍵字分類；一題可屬多個類科';}
   else if(r.kind==='grp'){const g=grpDef(r.k);list=grpQs(r.k);title=(g?g.t:'')+'・全部題目';sub='群組內所有類科的題目（一題屬於多個類科只列一次）。';}
   else if(r.kind==='manual'){list=manualList();title='待手動分類';sub='這些題目找不到類科關鍵字，請點選類科後儲存（可複選）。';}
   else if(r.kind==='rank'){const rk=wrongRank(r.k).filter(x=>x.n>=(S.minN||1));let ids=rk.map(x=>x.qid);if(r.start){const i=ids.indexOf(r.start);if(i>0)ids=ids.slice(i).concat(ids.slice(0,i));}const o=new Map(ids.map((id,i)=>[id,i]));list=S.questions.filter(q=>o.has(q.qid));title=statLabel(r.k)+'・錯題排行';sub='依全體答錯率由高到低（匿名統計）。';return {list:list.sort((a,b)=>o.get(a.qid)-o.get(b.qid)),title,sub};}
@@ -1782,18 +1787,16 @@ function vSet(m){
   else h+='<div class="toolbar"><input type="search" id="fq" class="qsearch" placeholder="搜尋題目文字（空白分隔：新增多個關鍵詞）" value="'+esc(fl.q)+'">'+(subs.length>1?'<select id="fs"><option value="">全部科目</option>'+subs.map(s=>'<option value="'+esc(s)+'"'+(s===fl.s?' selected':'')+'>'+esc(s)+(SUBJ_MARK[s]?'（'+SUBJ_MARK[s]+'）':'')+'</option>').join('')+'</select>':'')+'<select id="ft"><option value="">全部題型</option><option'+(fl.t==='測驗'?' selected':'')+'>測驗</option><option'+(fl.t==='申論'?' selected':'')+'>申論</option></select></div>';
   const pinfo=[(fl.y.length?'年份 '+fl.y.length+' 個':'全部年份'),'匯出'].join('・');
   h+='<details class="fold" id="fold"'+(S.foldOpen?' open':'')+'><summary><span>年份篩選・匯出・說明</span><span class="note">'+esc(pinfo)+'</span></summary><div class="foldin">'+(info.sub?'<div class="note" style="margin:0 0 10px">'+esc(info.sub)+'</div>':'');
-  if(yrs.length)h+='<div class="yrbox"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(fl.y.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(fl.y.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" id="yall">全選</button><button class="lk" id="ynone">清除</button><span class="note">'+(fl.y.length?'已選 '+fl.y.length+' 個年份':'未勾選＝全部年份')+'</span></div>';
+  if(yrs.length)h+=yearPicker(yrs,fl.y,'ypk');
   h+='<div class="expbar"><span class="lbl">'+(PK?'匯出目前題目':'匯出目前 '+list.length+' 題')+'</span><button class="btn sm" id="exw"'+(list.length?'':' disabled')+'>Word</button><button class="btn sm" id="exp"'+(list.length?'':' disabled')+'>PDF</button><span class="note">按下後可選擇匯出題目或答案</span></div></div></details>';
   m.innerHTML=h+'<div id="body"></div>';
   if(PK)bindSc(m,WF);if(r.kind==='fav')bindFavSel(m);
   {const yb=m.querySelector('.ybar');if(yb){bindGo(yb);const on=yb.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}}
   m.querySelectorAll('.seg button[data-mode]').forEach(b=>b.onclick=()=>{S.route.mode=b.dataset.mode;S.quiz=null;render();});
-  const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft')?$('#ft').value:'';fl.y=[...m.querySelectorAll('.yck input:checked')].map(x=>x.value);S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
+  const upd=(focus)=>{fl.q=$('#fq').value.trim();fl.s=$('#fs')?$('#fs').value:'';fl.t=$('#ft')?$('#ft').value:'';S.quiz=null;render();if(focus){const i=$('#fq');i.focus();i.setSelectionRange(i.value.length,i.value.length);}};
   $('#fq').addEventListener('change',()=>upd(true));$('#fq').addEventListener('keydown',e=>{if(e.key==='Enter')upd(true);});
   ['#fs','#ft'].forEach(s=>{const el=$(s);if(el)el.onchange=()=>upd();});
-  m.querySelectorAll('.yck input').forEach(c=>c.onchange=()=>upd());
-  const ya=$('#yall');if(ya)ya.onclick=()=>{m.querySelectorAll('.yck input').forEach(c=>c.checked=true);upd();};
-  const yn=$('#ynone');if(yn)yn.onclick=()=>{m.querySelectorAll('.yck input').forEach(c=>c.checked=false);upd();};
+  if(yrs.length)bindYearPicker(m,'ypk',yrs,()=>fl.y,v=>{fl.y=v;upd();});
   $('#fold').addEventListener('toggle',e=>{S.foldOpen=e.target.open;});
   const ttl=()=>info.title+(fl.y.length?'（'+fl.y.slice().sort().join('、')+' 年）':'')+(fl.s?'・'+fl.s:'')+(fl.t?'・'+fl.t:'')+(fl.q?'・含「'+fl.q+'」':'');
   $('#exw').onclick=()=>exportDialog(list,ttl(),'docx');
@@ -2234,18 +2237,25 @@ function wrongRank(cat){
 function hardList(){return wrongRank('__all').filter(x=>x.n>=3&&x.wrong>0).slice(0,50);}
 const rateCls=r=>r>=0.5?'bad':r>=0.3?'warn':'ok';
 const barHTML=(r,big)=>'<div class="bar2'+(big?' big':'')+'"><i class="'+rateCls(r)+'" style="width:'+Math.max(2,Math.round(r*100))+'%"></i></div>';
+/* 年份篩選（快速區間＋橫向滑動年份） */
+function yearPicker(yrs,sel,id){
+  const mx=Math.max(...yrs),S2=new Set(sel.map(String)),same=arr=>arr.length===S2.size&&arr.every(y=>S2.has(String(y)));
+  const q=[['all','全部']].concat([3,5,10].filter(n=>yrs.some(y=>y<=mx-n)).map(n=>[String(n),'近 '+n+' 年']));
+  const isOn=k=>k==='all'?!S2.size:same(yrs.filter(y=>y>mx-+k));
+  return '<div class="ypk" id="'+id+'"><div class="ypq"><span class="lbl">年份</span>'+q.map(([k,l])=>'<button type="button" class="ypc'+(isOn(k)?' on':'')+'" data-yq="'+k+'" aria-pressed="'+isOn(k)+'">'+l+'</button>').join('')+'<span class="note ypn">'+(S2.size?'已選 '+S2.size+' 個年度':'全部年份')+'</span></div>'
+   +'<div class="ypr" role="group" aria-label="選擇年份">'+yrs.map(y=>'<button type="button" class="ypy'+(S2.has(String(y))?' on':'')+'" data-y="'+y+'" aria-pressed="'+S2.has(String(y))+'">'+y+'</button>').join('')+'</div></div>';}
+function bindYearPicker(root,id,yrs,get,set){const box=root.querySelector('#'+id);if(!box)return;const mx=Math.max(...yrs);
+  box.querySelectorAll('[data-yq]').forEach(b=>b.onclick=()=>{const k=b.dataset.yq;set(k==='all'?[]:yrs.filter(y=>y>mx-+k).map(String));});
+  box.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{const cur=new Set(get()),y=b.dataset.y;cur.has(y)?cur.delete(y):cur.add(y);set([...cur]);});
+  const r=box.querySelector('.ypr');if(r){const f=r.querySelector('.on');if(f)f.scrollIntoView({inline:'nearest',block:'nearest'});
+    r.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&r.scrollWidth>r.clientWidth){r.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});}}
 function statYearBox(){
   const yrs=[...new Set(S.questions.filter(q=>S.stats[q.qid]).map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
   S.statYears=(S.statYears||[]).filter(y=>yrs.includes(+y));const ys=S.statYears;
   if(!yrs.length)return '';
-  return '<div class="yrbox" id="syb"><span class="lbl">年份</span>'+yrs.map(y=>'<label class="yck'+(ys.includes(String(y))?' on':'')+'"><input type="checkbox" value="'+y+'"'+(ys.includes(String(y))?' checked':'')+'>'+y+'</label>').join('')+'<button class="lk" data-ya="1">全選</button><button class="lk" data-ya="0">清除</button><span class="note">'+(ys.length?'統計 '+ys.slice().sort().join('、')+' 年':'未勾選＝全部年份')+'</span></div>';
+  return yearPicker(yrs,ys,'syb');
 }
-function bindStatYears(m){
-  const box=m.querySelector('#syb');if(!box)return;
-  const upd=()=>{S.statYears=[...box.querySelectorAll('input:checked')].map(x=>x.value);render();};
-  box.querySelectorAll('input').forEach(c=>c.onchange=upd);
-  box.querySelectorAll('[data-ya]').forEach(b=>b.onclick=()=>{box.querySelectorAll('input').forEach(c=>c.checked=b.dataset.ya==='1');upd();});
-}
+function bindStatYears(m){const yrs=[...new Set(S.questions.filter(q=>S.stats[q.qid]).map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);bindYearPicker(m,'syb',yrs,()=>S.statYears||[],v=>{S.statYears=v;render();});}
 function statLabel(k){return k==='__all'?'全部題目':k.startsWith('s:')?k.slice(2):k;}
 function vStats(m){
   if(S.route.k)return vStatsDetail(m,S.route.k);
